@@ -43,6 +43,7 @@ echo "==> Script de dépannage"
 sed 's/$/\r/' "$ROOT/scripts/windows/demarrer-serveur-seul.cmd" > "$OUT/demarrer-serveur-seul.cmd"
 
 echo "==> Archive"
-(cd "$REL" && zip -qr NLA-Serveur.zip NLA-Serveur)
+if command -v zip >/dev/null; then (cd "$REL" && zip -qr NLA-Serveur.zip NLA-Serveur)
+else (cd "$REL" && 7z a -tzip -bd NLA-Serveur.zip NLA-Serveur >/dev/null); fi
 du -sh "$OUT" "$REL/NLA-Serveur.zip"
 echo "Paquet prêt : $REL/NLA-Serveur.zip"
