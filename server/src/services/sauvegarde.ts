@@ -15,7 +15,7 @@ const FORMAT = "NLA-SAUVEGARDE";
 const EXT = ".nlabak";
 const horodatage = () => {
   const d = new Date(), p = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}-${String(d.getMilliseconds()).padStart(3, "0")}`;
 };
 const q = (t: string) => `"${t.replace(/"/g, '""')}"`;
 
@@ -115,7 +115,9 @@ export function importerFichier(contenu: Buffer) {
 
 /** Restauration complète. Une sauvegarde de sécurité de l'état actuel est faite juste avant. */
 export async function restaurer(fichier: string, userId: string) {
-  const data = lireFichier(fs.readFileSync(cheminSauvegarde(fichier)));
+  const chemin = cheminSauvegarde(fichier);
+  const contenu = fs.readFileSync(chemin);
+  const data = lireFichier(contenu);
   const securite = await sauvegarder("AVANT_RESTAURATION", userId);
   const tables = await tablesOrdonnees();
   await prisma.$transaction(async (tx) => {
@@ -128,6 +130,10 @@ export async function restaurer(fichier: string, userId: string) {
     }
   }, { timeout: 10 * 60000, maxWait: 60000 });
   await prisma.sauvegarde.create({ data: { fichier: securite.fichier, tailleOctets: securite.tailleOctets, type: "AVANT_RESTAURATION", statut: "REUSSIE", destinations: securite.destinations, message: `Sauvegarde de sécurité avant restauration de ${fichier}`, declencheParId: userId } });
+  // La sauvegarde restaurée ne figure pas dans son propre contenu : on la réinscrit dans l'historique
+  if (!(await prisma.sauvegarde.findFirst({ where: { fichier } }))) {
+    await prisma.sauvegarde.create({ data: { fichier, tailleOctets: BigInt(contenu.length), type: fichier.startsWith("nla-automatique-") ? "AUTOMATIQUE" : "MANUELLE", statut: "REUSSIE", destinations: [chemin], message: "Sauvegarde restaurée", declencheParId: userId } });
+  }
   await prisma.historiqueAction.create({ data: { action: "RESTAURATION", entite: "sauvegarde", details: { fichier, securite: securite.fichier } } });
   // Les sessions sont révoquées : chacun se reconnecte sur les données restaurées
   await prisma.utilisateur.updateMany({ data: { versionJeton: { increment: 1 } } });
