@@ -1,0 +1,14 @@
+{
+  "name": "nla-management-system",
+  "version": "1.0.0",
+  "private": true,
+  "description": "NLA MANAGEMENT SYSTEM - Nouvelle Laverie Africaine",
+  "workspaces": ["server", "web", "desktop"],
+  "scripts": {
+    "dev:server": "npm run dev -w server",
+    "dev:web": "npm run dev -w web",
+    "build": "npm run build -w web && npm run build -w server",
+    "test": "npm test -w server",
+    "start": "npm start -w server"
+  }
+}

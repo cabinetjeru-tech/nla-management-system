@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.env
+*.log
+server/generated/
+server/data/
+desktop/src-tauri/target/
+release/
+server/data-test/
+server/.env
+*.dump

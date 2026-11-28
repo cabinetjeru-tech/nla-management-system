@@ -1,0 +1,968 @@
+// NLA MANAGEMENT SYSTEM - Schéma de base de données (PostgreSQL)
+// Montants : entiers en FCFA. Quantités de stock : double précision (arrondies à 3 décimales).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────────────────────── ÉNUMÉRATIONS ─────────────────────────────
+
+enum Activite {
+  MOBILE
+  SIEGE
+  COMMERCE
+  GENERAL
+}
+
+enum ModePaiement {
+  ESPECES
+  ORANGE_MONEY
+  MOOV_MONEY
+  VIREMENT
+  AUTRE
+}
+
+enum StatutEmploye {
+  ACTIF
+  SUSPENDU
+  PARTI
+}
+
+enum EtatTricycle {
+  OPERATIONNEL
+  EN_MAINTENANCE
+  EN_PANNE
+  HORS_SERVICE
+}
+
+enum SourcePosition {
+  MANUELLE
+  TELEPHONE_AGENT
+  DISPOSITIF_GPS
+}
+
+enum ModeTarification {
+  PAR_ARTICLE
+  SUR_DEVIS
+}
+
+enum CategorieRecette {
+  LAVAGE_MOBILE
+  LAVERIE_FIXE
+  REPASSAGE
+  COMMERCE_PRODUITS
+  VENTE_MATERIELS
+  AUTRES
+}
+
+enum StatutIntervention {
+  NOUVELLE_DEMANDE
+  A_CONFIRMER
+  CONFIRMEE
+  AGENT_AFFECTE
+  EN_DEPLACEMENT
+  ARRIVE_CHEZ_CLIENT
+  LAVAGE_EN_COURS
+  LAVAGE_TERMINE
+  PAIEMENT_EFFECTUE
+  CLOTUREE
+  ANNULEE
+}
+
+enum TypeLigneIntervention {
+  ORDINAIRE
+  PARTICULIER
+}
+
+enum StatutCommande {
+  RECU
+  EN_ATTENTE
+  EN_LAVAGE
+  EN_SECHAGE
+  EN_REPASSAGE
+  EN_PLIAGE
+  PRET
+  LIVRE
+  ANNULE
+}
+
+enum EtapeCommande {
+  RECEPTION
+  TRI
+  LAVAGE
+  SECHAGE
+  REPASSAGE
+  PLIAGE
+  CONTROLE_QUALITE
+  PREPARATION
+  REMISE_CLIENT
+}
+
+enum TypeStock {
+  CONSOMMATION_INTERNE
+  VENTE
+}
+
+enum NatureProduit {
+  PRODUIT
+  MATERIEL
+}
+
+enum TypeMouvementStock {
+  ENTREE
+  SORTIE
+  VENTE
+  CONSOMMATION
+  INVENTAIRE
+  AJUSTEMENT
+  ANNULATION_VENTE
+}
+
+enum StatutVente {
+  VALIDEE
+  ANNULEE
+}
+
+enum StatutCaisse {
+  OUVERTE
+  CLOTUREE
+}
+
+enum TypeMouvementCaisse {
+  ENCAISSEMENT
+  DECAISSEMENT
+}
+
+enum CategorieDepense {
+  SALAIRES
+  CARBURANT
+  ENTRETIEN_TRICYCLES
+  ENTRETIEN_MACHINES
+  PRODUITS_LAVAGE
+  ELECTRICITE
+  EAU_SIEGE
+  LOYER
+  TELEPHONE
+  TRANSPORT
+  COMMUNICATION
+  ACHAT_MARCHANDISES
+  AUTRES
+}
+
+enum StatutCommission {
+  DUE
+  PAYEE
+  ANNULEE
+}
+
+enum StatutReclamation {
+  OUVERTE
+  EN_COURS
+  RESOLUE
+  REJETEE
+}
+
+enum TypeSauvegarde {
+  AUTOMATIQUE
+  MANUELLE
+  AVANT_RESTAURATION
+}
+
+enum StatutSauvegarde {
+  REUSSIE
+  ECHOUEE
+}
+
+enum StatutDevis {
+  BROUILLON
+  ENVOYE
+  ACCEPTE
+  REFUSE
+}
+
+// ───────────────────────────── ORGANISATION ─────────────────────────────
+
+model Agence {
+  id        String   @id @default(uuid())
+  code      String   @unique
+  nom       String
+  adresse   String?
+  telephone String?
+  principale Boolean @default(false)
+  createdAt DateTime @default(now())
+
+  employes      Employe[]
+  tricycles     Tricycle[]
+  interventions InterventionMobile[]
+  commandes     CommandeLaverie[]
+  ventes        Vente[]
+  caisses       Caisse[]
+
+  @@map("agences")
+}
+
+model Parametre {
+  cle       String   @id
+  valeur    Json
+  updatedAt DateTime @updatedAt
+
+  @@map("parametres")
+}
+
+model Compteur {
+  cle    String
+  annee  Int
+  valeur Int    @default(0)
+
+  @@id([cle, annee])
+  @@map("compteurs")
+}
+
+// ──────────────────────── UTILISATEURS & SÉCURITÉ ───────────────────────
+
+model Role {
+  id          String           @id @default(uuid())
+  code        String           @unique
+  nom         String
+  description String?
+  systeme     Boolean          @default(false)
+  createdAt   DateTime         @default(now())
+  permissions RolePermission[]
+  utilisateurs Utilisateur[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id      String           @id @default(uuid())
+  code    String           @unique
+  libelle String
+  module  String
+  roles   RolePermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model Utilisateur {
+  id                String    @id @default(uuid())
+  identifiant       String    @unique
+  nomComplet        String
+  motDePasseHash    String
+  roleId            String
+  employeId         String?   @unique
+  actif             Boolean   @default(true)
+  doitChangerMdp    Boolean   @default(false)
+  versionJeton      Int       @default(0)
+  derniereConnexion DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  role    Role     @relation(fields: [roleId], references: [id])
+  employe Employe? @relation(fields: [employeId], references: [id])
+
+  connexions HistoriqueConnexion[]
+  actions    HistoriqueAction[]
+
+  @@map("utilisateurs")
+}
+
+model HistoriqueConnexion {
+  id            String       @id @default(uuid())
+  utilisateurId String?
+  identifiant   String
+  succes        Boolean
+  motif         String?
+  ip            String?
+  agentUtilisateur String?
+  date          DateTime     @default(now())
+  utilisateur   Utilisateur? @relation(fields: [utilisateurId], references: [id])
+
+  @@index([date])
+  @@map("historique_connexions")
+}
+
+model HistoriqueAction {
+  id            String       @id @default(uuid())
+  utilisateurId String?
+  action        String
+  entite        String
+  entiteId      String?
+  details       Json?
+  ip            String?
+  date          DateTime     @default(now())
+  utilisateur   Utilisateur? @relation(fields: [utilisateurId], references: [id])
+
+  @@index([date])
+  @@index([entite, entiteId])
+  @@map("historique_actions")
+}
+
+// ───────────────────────────── PERSONNEL ────────────────────────────────
+
+model Employe {
+  id               String        @id @default(uuid())
+  code             String        @unique
+  nom              String
+  prenom           String
+  telephone        String?
+  adresse          String?
+  fonction         String
+  dateRecrutement  DateTime?
+  typeContrat      String?
+  salaire          Int           @default(0)
+  statut           StatutEmploye @default(ACTIF)
+  estAgentMobile   Boolean       @default(false)
+  zoneIntervention String?
+  planning         String?
+  tauxCommission   Float         @default(0)
+  agenceId         String?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+  supprimeLe       DateTime?
+
+  agence             Agence?              @relation(fields: [agenceId], references: [id])
+  utilisateur        Utilisateur?
+  tricycles          Tricycle[]
+  interventions      InterventionMobile[]
+  commandes          CommandeLaverie[]
+  etapes             EtapeTraitement[]
+  commissions        Commission[]
+  reclamations       Reclamation[]
+
+  @@map("employes")
+}
+
+// ────────────────────────────── CLIENTS ─────────────────────────────────
+
+model Client {
+  id              String    @id @default(uuid())
+  code            String    @unique
+  nom             String
+  prenom          String?
+  telephone       String    @unique
+  telephone2      String?
+  quartier        String?
+  adresse         String?
+  pointRepere     String?
+  latitude        Float?
+  longitude       Float?
+  observations    String?
+  dateInscription DateTime  @default(now())
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  supprimeLe      DateTime?
+
+  interventions InterventionMobile[]
+  commandes     CommandeLaverie[]
+  ventes        Vente[]
+  paiements     Paiement[]
+  reclamations  Reclamation[]
+  devis         Devis[]
+
+  @@index([nom])
+  @@map("clients")
+}
+
+// ────────────────────────── TRICYCLES & GPS ─────────────────────────────
+
+model Tricycle {
+  id               String       @id @default(uuid())
+  code             String       @unique
+  nom              String
+  modele           String?
+  fabricant        String?      @default("LAVATOR")
+  dateMiseService  DateTime?
+  etat             EtatTricycle @default(OPERATIONNEL)
+  agentResponsableId String?
+  observations     String?
+  agenceId         String?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+  supprimeLe       DateTime?
+
+  agentResponsable Employe?             @relation(fields: [agentResponsableId], references: [id])
+  agence           Agence?              @relation(fields: [agenceId], references: [id])
+  gpsDevice        GpsDevice?
+  positions        PositionGps[]
+  interventions    InterventionMobile[]
+
+  @@map("tricycles")
+}
+
+model GpsDevice {
+  id                    String   @id @default(uuid())
+  tricycleId            String?  @unique
+  identifiantDispositif String   @unique
+  fournisseur           String?
+  modele                String?
+  protocole             String?
+  apiDisponible         Boolean  @default(false)
+  integrationActive     Boolean  @default(false)
+  notes                 String?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  tricycle  Tricycle?     @relation(fields: [tricycleId], references: [id])
+  positions PositionGps[]
+
+  @@map("gps_devices")
+}
+
+model PositionGps {
+  id             String         @id @default(uuid())
+  tricycleId     String?
+  gpsDeviceId    String?
+  interventionId String?
+  latitude       Float
+  longitude      Float
+  precisionM     Float?
+  source         SourcePosition
+  horodatage     DateTime
+  recuLe         DateTime       @default(now())
+  saisiParId     String?
+  commentaire    String?
+
+  tricycle     Tricycle?           @relation(fields: [tricycleId], references: [id])
+  gpsDevice    GpsDevice?          @relation(fields: [gpsDeviceId], references: [id])
+  intervention InterventionMobile? @relation(fields: [interventionId], references: [id])
+
+  @@index([tricycleId, horodatage])
+  @@map("positions_gps")
+}
+
+// ─────────────────────── PRESTATIONS & TARIFS ───────────────────────────
+
+model Prestation {
+  id               String           @id @default(uuid())
+  code             String           @unique
+  libelle          String
+  activite         Activite
+  categorieRecette CategorieRecette
+  modeTarification ModeTarification @default(PAR_ARTICLE)
+  description      String?
+  inclutLavage     Boolean          @default(false)
+  inclutSechage    Boolean          @default(false)
+  inclutRepassage  Boolean          @default(false)
+  inclutPliage     Boolean          @default(false)
+  actif            Boolean          @default(true)
+  ordre            Int              @default(0)
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  tarifs        Tarif[]
+  detailsCommandes DetailCommande[]
+
+  @@map("prestations")
+}
+
+model Tarif {
+  id           String   @id @default(uuid())
+  prestationId String
+  article      String
+  prixUnitaire Int?
+  surDevis     Boolean  @default(false)
+  actif        Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  prestation Prestation @relation(fields: [prestationId], references: [id])
+  detailsInterventions DetailIntervention[]
+  detailsCommandes     DetailCommande[]
+
+  @@unique([prestationId, article])
+  @@map("tarifs")
+}
+
+// ──────────────────────── LAVERIE MOBILE ────────────────────────────────
+
+model InterventionMobile {
+  id                  String             @id @default(uuid())
+  numero              String             @unique
+  clientId            String
+  quartier            String?
+  adresse             String?
+  pointRepere         String?
+  latitude            Float?
+  longitude           Float?
+  dateDemande         DateTime           @default(now())
+  dateSouhaitee       DateTime?
+  nbVetementsEstime   Int?
+  observations        String?
+  agentId             String?
+  tricycleId          String?
+  statut              StatutIntervention @default(NOUVELLE_DEMANDE)
+  nbVetementsOrdinaires Int              @default(0)
+  nbTextilesParticuliers Int             @default(0)
+  prixUnitaireOrdinaire Int              @default(0)
+  montantOrdinaire    Int                @default(0)
+  montantParticulier  Int                @default(0)
+  fraisDeplacement    Int                @default(0)
+  remise              Int                @default(0)
+  motifRemise         String?
+  montantTotal        Int                @default(0)
+  montantPaye         Int                @default(0)
+  heureDebut          DateTime?
+  heureFin            DateTime?
+  dateRealisation     DateTime?
+  observationsAgent   String?
+  lingeRemis          Boolean            @default(false)
+  agenceId            String?
+  creeParId           String?
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
+
+  client     Client                 @relation(fields: [clientId], references: [id])
+  agent      Employe?               @relation(fields: [agentId], references: [id])
+  tricycle   Tricycle?              @relation(fields: [tricycleId], references: [id])
+  agence     Agence?                @relation(fields: [agenceId], references: [id])
+  details    DetailIntervention[]
+  historique StatutInterventionLog[]
+  paiements  Paiement[]
+  positions  PositionGps[]
+  commissions Commission[]
+  reclamations Reclamation[]
+
+  @@index([statut])
+  @@index([dateDemande])
+  @@map("interventions_mobiles")
+}
+
+model DetailIntervention {
+  id             String                @id @default(uuid())
+  interventionId String
+  type           TypeLigneIntervention
+  tarifId        String?
+  designation    String
+  quantite       Int
+  prixUnitaire   Int
+  montant        Int
+
+  intervention InterventionMobile @relation(fields: [interventionId], references: [id], onDelete: Cascade)
+  tarif        Tarif?             @relation(fields: [tarifId], references: [id])
+
+  @@map("details_interventions")
+}
+
+model StatutInterventionLog {
+  id             String             @id @default(uuid())
+  interventionId String
+  statut         StatutIntervention
+  commentaire    String?
+  utilisateurId  String?
+  date           DateTime           @default(now())
+
+  intervention InterventionMobile @relation(fields: [interventionId], references: [id], onDelete: Cascade)
+
+  @@map("statuts_interventions")
+}
+
+// ──────────────────────── LAVERIE FIXE / PRESSING ───────────────────────
+
+model CommandeLaverie {
+  id               String         @id @default(uuid())
+  numero           String         @unique
+  ticket           String         @unique
+  clientId         String
+  dateDepot        DateTime       @default(now())
+  datePrevueRetrait DateTime?
+  agentId          String?
+  statut           StatutCommande @default(RECU)
+  montantBrut      Int            @default(0)
+  remise           Int            @default(0)
+  montantTotal     Int            @default(0)
+  montantPaye      Int            @default(0)
+  observations     String?
+  dateRemise       DateTime?
+  agenceId         String?
+  creeParId        String?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  client     Client            @relation(fields: [clientId], references: [id])
+  agent      Employe?          @relation(fields: [agentId], references: [id])
+  agence     Agence?           @relation(fields: [agenceId], references: [id])
+  details    DetailCommande[]
+  etapes     EtapeTraitement[]
+  paiements  Paiement[]
+  commissions Commission[]
+  reclamations Reclamation[]
+
+  @@index([statut])
+  @@index([dateDepot])
+  @@map("commandes_laverie")
+}
+
+model DetailCommande {
+  id           String  @id @default(uuid())
+  commandeId   String
+  prestationId String
+  tarifId      String?
+  article      String
+  quantite     Int
+  prixUnitaire Int
+  montant      Int
+  observations String?
+
+  commande   CommandeLaverie @relation(fields: [commandeId], references: [id], onDelete: Cascade)
+  prestation Prestation      @relation(fields: [prestationId], references: [id])
+  tarif      Tarif?          @relation(fields: [tarifId], references: [id])
+
+  @@map("details_commandes")
+}
+
+model EtapeTraitement {
+  id            String        @id @default(uuid())
+  commandeId    String
+  etape         EtapeCommande
+  agentId       String?
+  utilisateurId String?
+  commentaire   String?
+  date          DateTime      @default(now())
+
+  commande CommandeLaverie @relation(fields: [commandeId], references: [id], onDelete: Cascade)
+  agent    Employe?        @relation(fields: [agentId], references: [id])
+
+  @@map("etapes_traitement")
+}
+
+// ─────────────────────── COMMERCE & STOCKS ──────────────────────────────
+
+model CategorieProduit {
+  id          String    @id @default(uuid())
+  nom         String    @unique
+  description String?
+  produits    Produit[]
+
+  @@map("categories_produits")
+}
+
+model Fournisseur {
+  id          String    @id @default(uuid())
+  code        String    @unique
+  nom         String
+  telephone   String?
+  adresse     String?
+  email       String?
+  observations String?
+  actif       Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+
+  produits    Produit[]
+  mouvements  MouvementStock[]
+
+  @@map("fournisseurs")
+}
+
+model Produit {
+  id            String        @id @default(uuid())
+  reference     String        @unique
+  nom           String
+  categorieId   String?
+  typeStock     TypeStock
+  nature        NatureProduit @default(PRODUIT)
+  unite         String        @default("unité")
+  prixAchat     Int           @default(0)
+  prixVente     Int           @default(0)
+  stockActuel   Float         @default(0)
+  seuilAlerte   Float         @default(0)
+  fournisseurId String?
+  actif         Boolean       @default(true)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  categorie   CategorieProduit? @relation(fields: [categorieId], references: [id])
+  fournisseur Fournisseur?      @relation(fields: [fournisseurId], references: [id])
+  mouvements  MouvementStock[]
+  detailsVentes DetailVente[]
+
+  @@map("produits")
+}
+
+model MouvementStock {
+  id            String             @id @default(uuid())
+  produitId     String
+  type          TypeMouvementStock
+  quantite      Float
+  stockAvant    Float
+  stockApres    Float
+  coutUnitaire  Int?
+  motif         String?
+  venteId       String?
+  fournisseurId String?
+  utilisateurId String?
+  date          DateTime           @default(now())
+
+  produit     Produit      @relation(fields: [produitId], references: [id])
+  vente       Vente?       @relation(fields: [venteId], references: [id])
+  fournisseur Fournisseur? @relation(fields: [fournisseurId], references: [id])
+
+  @@index([produitId, date])
+  @@map("mouvements_stock")
+}
+
+model Vente {
+  id           String      @id @default(uuid())
+  numero       String      @unique
+  clientId     String?
+  date         DateTime    @default(now())
+  montantBrut  Int
+  remise       Int         @default(0)
+  montantTotal Int
+  coutAchat    Int         @default(0)
+  montantPaye  Int         @default(0)
+  statut       StatutVente @default(VALIDEE)
+  observations String?
+  vendeurId    String?
+  agenceId     String?
+  createdAt    DateTime    @default(now())
+
+  client     Client?          @relation(fields: [clientId], references: [id])
+  agence     Agence?          @relation(fields: [agenceId], references: [id])
+  details    DetailVente[]
+  paiements  Paiement[]
+  mouvements MouvementStock[]
+  reclamations Reclamation[]
+
+  @@index([date])
+  @@map("ventes")
+}
+
+model DetailVente {
+  id           String  @id @default(uuid())
+  venteId      String
+  produitId    String
+  designation  String
+  quantite     Float
+  prixUnitaire Int
+  prixAchat    Int     @default(0)
+  remise       Int     @default(0)
+  montant      Int
+
+  vente   Vente   @relation(fields: [venteId], references: [id], onDelete: Cascade)
+  produit Produit @relation(fields: [produitId], references: [id])
+
+  @@map("details_ventes")
+}
+
+model Devis {
+  id           String      @id @default(uuid())
+  numero       String      @unique
+  clientId     String
+  activite     Activite
+  objet        String
+  lignes       Json
+  montantTotal Int
+  validiteJours Int        @default(15)
+  statut       StatutDevis @default(BROUILLON)
+  observations String?
+  creeParId    String?
+  date         DateTime    @default(now())
+
+  client Client @relation(fields: [clientId], references: [id])
+
+  @@map("devis")
+}
+
+// ───────────────────── PAIEMENTS, CAISSE, FINANCES ──────────────────────
+
+model Paiement {
+  id             String       @id @default(uuid())
+  numeroRecu     String       @unique
+  clientId       String?
+  interventionId String?
+  commandeId     String?
+  venteId        String?
+  activite       Activite
+  categorieRecette CategorieRecette
+  montant        Int
+  mode           ModePaiement
+  reference      String?
+  caisseId       String?
+  encaisseParId  String?
+  annule         Boolean      @default(false)
+  motifAnnulation String?
+  date           DateTime     @default(now())
+
+  client       Client?             @relation(fields: [clientId], references: [id])
+  intervention InterventionMobile? @relation(fields: [interventionId], references: [id])
+  commande     CommandeLaverie?    @relation(fields: [commandeId], references: [id])
+  vente        Vente?              @relation(fields: [venteId], references: [id])
+  caisse       Caisse?             @relation(fields: [caisseId], references: [id])
+  mouvementsCaisse MouvementCaisse[]
+
+  @@index([date])
+  @@map("paiements")
+}
+
+model Caisse {
+  id             String       @id @default(uuid())
+  numero         String       @unique
+  dateOuverture  DateTime     @default(now())
+  soldeOuverture Int
+  ouvertParId    String?
+  dateCloture    DateTime?
+  soldeTheorique Int?
+  soldeReel      Int?
+  ecart          Int?
+  cloturePar     String?
+  statut         StatutCaisse @default(OUVERTE)
+  observations   String?
+  agenceId       String?
+
+  agence     Agence?           @relation(fields: [agenceId], references: [id])
+  mouvements MouvementCaisse[]
+  paiements  Paiement[]
+  depenses   Depense[]
+
+  @@map("caisses")
+}
+
+model MouvementCaisse {
+  id            String              @id @default(uuid())
+  caisseId      String
+  type          TypeMouvementCaisse
+  montant       Int
+  mode          ModePaiement
+  libelle       String
+  paiementId    String?
+  depenseId     String?
+  utilisateurId String?
+  date          DateTime            @default(now())
+
+  caisse   Caisse    @relation(fields: [caisseId], references: [id])
+  paiement Paiement? @relation(fields: [paiementId], references: [id])
+  depense  Depense?  @relation(fields: [depenseId], references: [id])
+
+  @@map("mouvements_caisse")
+}
+
+model Depense {
+  id           String           @id @default(uuid())
+  numero       String           @unique
+  date         DateTime         @default(now())
+  categorie    CategorieDepense
+  activite     Activite
+  montant      Int
+  mode         ModePaiement
+  beneficiaire String?
+  description  String?
+  justificatif String?
+  caisseId     String?
+  saisiParId   String?
+  annule       Boolean          @default(false)
+  motifAnnulation String?
+  createdAt    DateTime         @default(now())
+
+  caisse     Caisse?           @relation(fields: [caisseId], references: [id])
+  mouvements MouvementCaisse[]
+
+  @@index([date])
+  @@map("depenses")
+}
+
+model AutreRecette {
+  id          String       @id @default(uuid())
+  numero      String       @unique
+  date        DateTime     @default(now())
+  activite    Activite
+  libelle     String
+  montant     Int
+  mode        ModePaiement
+  saisiParId  String?
+  annule      Boolean      @default(false)
+
+  @@map("autres_recettes")
+}
+
+model Commission {
+  id             String           @id @default(uuid())
+  employeId      String
+  interventionId String?
+  commandeId     String?
+  base           Int
+  taux           Float
+  montant        Int
+  statut         StatutCommission @default(DUE)
+  date           DateTime         @default(now())
+  datePaiement   DateTime?
+
+  employe      Employe             @relation(fields: [employeId], references: [id])
+  intervention InterventionMobile? @relation(fields: [interventionId], references: [id])
+  commande     CommandeLaverie?    @relation(fields: [commandeId], references: [id])
+
+  @@map("commissions")
+}
+
+// ─────────────────────── QUALITÉ & DOCUMENTS ────────────────────────────
+
+model Reclamation {
+  id               String            @id @default(uuid())
+  numero           String            @unique
+  clientId         String
+  interventionId   String?
+  commandeId       String?
+  venteId          String?
+  date             DateTime          @default(now())
+  nature           String
+  description      String?
+  agentConcerneId  String?
+  solutionProposee String?
+  decision         String?
+  statut           StatutReclamation @default(OUVERTE)
+  traiteeParId     String?
+  dateResolution   DateTime?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  client        Client              @relation(fields: [clientId], references: [id])
+  intervention  InterventionMobile? @relation(fields: [interventionId], references: [id])
+  commande      CommandeLaverie?    @relation(fields: [commandeId], references: [id])
+  vente         Vente?              @relation(fields: [venteId], references: [id])
+  agentConcerne Employe?            @relation(fields: [agentConcerneId], references: [id])
+
+  @@map("reclamations")
+}
+
+model Document {
+  id          String   @id @default(uuid())
+  type        String
+  reference   String
+  entite      String
+  entiteId    String?
+  format      String
+  genereParId String?
+  date        DateTime @default(now())
+
+  @@index([entite, entiteId])
+  @@map("documents")
+}
+
+model Sauvegarde {
+  id          String           @id @default(uuid())
+  fichier     String
+  tailleOctets BigInt?
+  type        TypeSauvegarde
+  statut      StatutSauvegarde
+  destinations String[]
+  message     String?
+  dureeMs     Int?
+  declencheParId String?
+  date        DateTime         @default(now())
+
+  @@map("sauvegardes")
+}
