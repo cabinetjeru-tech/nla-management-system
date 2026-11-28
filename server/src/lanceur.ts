@@ -24,6 +24,14 @@ async function binaires(): Promise<{ pg_ctl: string; initdb: string }> {
   throw new Error(`Plate-forme non prise en charge : ${process.platform}/${process.arch}`);
 }
 
+/** Explique les codes d'erreur Windows les plus fréquents */
+function diagnostic(code: number) {
+  const c = code >>> 0;
+  if (c === 0xc0000135 || c === 0xc000007b) return " – une bibliothèque Windows (Microsoft Visual C++ 2015-2022 x64) est manquante ou invalide. Installez « vc_redist.x64.exe » depuis le site de Microsoft, puis relancez NLA.";
+  if (c === 0xc0000005) return " – accès refusé (antivirus ?)";
+  return "";
+}
+
 function executer(bin: string, args: string[], timeoutMs = 120000): Promise<{ code: number; sortie: string }> {
   return new Promise((resolve) => {
     const p = spawn(bin, args, { windowsHide: true, env: { ...process.env, LC_MESSAGES: "C" } });
@@ -46,6 +54,7 @@ function motDePassePg() {
 
 export async function demarrerPostgres() {
   fs.mkdirSync(DATA, { recursive: true });
+  log(`NLA – démarrage (données : ${DATA}, Node ${process.version}, ${process.platform}/${process.arch})`);
   const { pg_ctl, initdb } = await binaires();
   const mdp = motDePassePg();
 
@@ -55,7 +64,7 @@ export async function demarrerPostgres() {
     fs.writeFileSync(pw, mdp + "\n", { mode: 0o600 });
     const r = await executer(initdb, ["-D", PG_DIR, "-U", "postgres", "--pwfile=" + pw, "--auth=scram-sha-256", "--encoding=UTF8", "--locale=C"]);
     fs.rmSync(pw, { force: true });
-    if (r.code !== 0) throw new Error("initdb a échoué : " + r.sortie);
+    if (r.code !== 0) throw new Error(`Création de la base impossible (initdb, code ${r.code >>> 0})${diagnostic(r.code)}\n${r.sortie}`);
   }
 
   const etat = await executer(pg_ctl, ["status", "-D", PG_DIR]);
@@ -63,7 +72,7 @@ export async function demarrerPostgres() {
     log("Démarrage de PostgreSQL…");
     const r = await executer(pg_ctl, ["start", "-D", PG_DIR, "-w", "-t", "90", "-l", path.join(DATA, "postgres.log"),
       "-o", `-p ${PG_PORT} -c listen_addresses=localhost`]);
-    if (r.code !== 0) throw new Error("PostgreSQL n'a pas démarré : " + r.sortie + "\nVoir " + path.join(DATA, "postgres.log"));
+    if (r.code !== 0) throw new Error(`PostgreSQL n'a pas démarré (code ${r.code >>> 0})${diagnostic(r.code)}\n${r.sortie}\nVoir aussi ${path.join(DATA, "postgres.log")}`);
   } else log("PostgreSQL déjà démarré");
 
   const pg = (await import("pg")).default;
@@ -93,4 +102,18 @@ async function principal() {
   await import("./main.ts");
 }
 
-principal().catch((e) => { console.error("Démarrage impossible :", e); process.exit(1); });
+principal().catch(async (e) => {
+  const msg = `Démarrage impossible : ${(e as Error)?.message ?? e}`;
+  console.error(`[${new Date().toISOString()}] ${msg}`);
+  try { fs.writeFileSync(path.join(DATA, "erreur-demarrage.txt"), msg); } catch { /* ignore */ }
+  // Petit serveur de secours : l'écran de démarrage de l'application affiche la cause exacte
+  const http = await import("node:http");
+  const srv = http.createServer((req, res) => {
+    if (req.method === "POST" && req.url === "/api/systeme/arret") { res.end("{}"); setTimeout(() => process.exit(1), 100); return; }
+    res.writeHead(503, { "Content-Type": "application/json; charset=utf-8", "Access-Control-Allow-Origin": "*" });
+    res.end(JSON.stringify({ ok: false, erreur: msg.slice(0, 3000) }));
+  });
+  srv.on("error", () => process.exit(1));
+  srv.listen(Number(process.env.PORT || 3000), "127.0.0.1");
+  setTimeout(() => process.exit(1), 30 * 60000);
+});

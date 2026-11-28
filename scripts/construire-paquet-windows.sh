@@ -30,6 +30,20 @@ node -e '
 # --os/--cpu : installe les binaires Windows (PostgreSQL) même si la construction a lieu sous Linux
 (cd "$OUT/app" && npm install --omit=dev --no-audit --no-fund --ignore-scripts --os=win32 --cpu=x64 >/dev/null)
 [ -f "$OUT/app/node_modules/@embedded-postgres/windows-x64/native/bin/postgres.exe" ] || { echo "ERREUR : PostgreSQL Windows absent du paquet"; exit 1; }
+# PostgreSQL pour Windows a besoin des bibliothèques Microsoft Visual C++ 2015-2022 (x64).
+# Elles sont copiées à côté de postgres.exe (déploiement local autorisé par Microsoft) :
+# le logiciel fonctionne ainsi même sur un ordinateur où « Visual C++ Redistributable » n'est pas installé.
+PGBIN="$OUT/app/node_modules/@embedded-postgres/windows-x64/native/bin"
+VCRT_SRC="${VCRT_DIR:-}"
+if [ -z "$VCRT_SRC" ] && [ -n "${SYSTEMROOT:-}" ]; then VCRT_SRC="$(cygpath -u "$SYSTEMROOT" 2>/dev/null || echo "$SYSTEMROOT")/System32"; fi
+if [ -n "$VCRT_SRC" ] && [ -f "$VCRT_SRC/vcruntime140.dll" ]; then
+  for d in vcruntime140.dll vcruntime140_1.dll msvcp140.dll msvcp140_1.dll msvcp140_2.dll msvcp140_atomic_wait.dll concrt140.dll; do
+    [ -f "$VCRT_SRC/$d" ] && cp "$VCRT_SRC/$d" "$PGBIN/" && echo "   + $d"
+  done
+else
+  echo "ATTENTION : bibliothèques Visual C++ introuvables (définir VCRT_DIR). Le paquet exigera « Visual C++ Redistributable » sur le PC."
+  [ -n "${CI:-}" ] && exit 1
+fi
 rm -rf "$OUT/app/node_modules/@embedded-postgres/linux-"* "$OUT/app/node_modules/@embedded-postgres/darwin-"*
 # Les dépendances sont en JavaScript pur (aucun module natif) : elles fonctionnent telles quelles sous Windows.
 if find "$OUT/app/node_modules" -name "*.node" | grep -q .; then echo "ERREUR : module natif détecté"; exit 1; fi

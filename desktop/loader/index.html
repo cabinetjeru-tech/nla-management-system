@@ -29,7 +29,8 @@
   <div class="barre" id="barre"><i></i></div>
   <div class="err" id="err">
     <b>Le serveur NLA ne démarre pas.</b>
-    <p>Consultez le menu <b style="color:#0b5d3b">Fichier › Journal technique</b> pour connaître la cause, puis fermez et rouvrez le logiciel.
+    <pre id="cause" style="white-space:pre-wrap;font-size:12px;background:#f3f4f6;padding:8px;border-radius:6px;max-height:220px;overflow:auto"></pre>
+    <p>Prenez une photo de ce message pour l'assistance. Consultez aussi le menu <b style="color:#0b5d3b">Fichier › Journal technique</b> pour connaître la cause, puis fermez et rouvrez le logiciel.
     Si le problème persiste, contactez l'assistance au +226 73 12 26 12.</p>
   </div>
 </div>
@@ -42,6 +43,14 @@
     try {
       const r = await fetch(base + "/api/sante", { cache: "no-store" });
       if (r.ok) { document.getElementById("etat").textContent = "Ouverture…"; location.replace(base + "/"); return; }
+      if (r.status === 503) {
+        const j = await r.json();
+        document.getElementById("cause").textContent = j.erreur || "";
+        document.getElementById("err").style.display = "block";
+        document.getElementById("barre").style.display = "none";
+        document.getElementById("etat").textContent = "";
+        return;
+      }
     } catch (e) {}
     const t = Date.now() - debut;
     for (const [s, m] of messages) if (t >= s) document.getElementById("etat").textContent = m;
