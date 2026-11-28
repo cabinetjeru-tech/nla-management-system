@@ -23,6 +23,7 @@ import tricyclesRoutes from "./modules/tricycles.ts";
 import dashboardRoutes from "./modules/dashboard.ts";
 import documentsRoutes from "./modules/documents.ts";
 import sauvegardesRoutes from "./modules/sauvegardes.ts";
+import notificationsRoutes from "./modules/notifications.ts";
 
 export async function buildApp(opts: FastifyServerOptions = {}) {
   const app = Fastify({ trustProxy: false, bodyLimit: 5 * 1024 * 1024, ...opts });
@@ -60,13 +61,13 @@ export async function buildApp(opts: FastifyServerOptions = {}) {
   app.get("/api/sante", async () => ({ ok: true, heure: new Date() }));
 
   for (const r of [authRoutes, utilisateursRoutes, parametresRoutes, clientsRoutes, employesRoutes, prestationsRoutes, interventionsRoutes,
-    commandesRoutes, commerceRoutes, financesRoutes, reclamationsRoutes, tricyclesRoutes, dashboardRoutes, documentsRoutes, sauvegardesRoutes]) {
+    commandesRoutes, commerceRoutes, financesRoutes, reclamationsRoutes, tricyclesRoutes, dashboardRoutes, documentsRoutes, sauvegardesRoutes, notificationsRoutes]) {
     await app.register(r);
   }
 
   // Interface web (React compilée) servie par le même serveur : PC du siège + téléphones
   if (fs.existsSync(path.join(config.webDist, "index.html"))) {
-    await app.register(fstatic, { root: config.webDist, prefix: "/", wildcard: false });
+    await app.register(fstatic, { root: config.webDist, prefix: "/", wildcard: true });
     app.setNotFoundHandler((req, rep) => {
       if (req.url.startsWith("/api/")) return rep.status(404).send({ erreur: "Route inconnue" });
       return rep.type("text/html").sendFile("index.html");

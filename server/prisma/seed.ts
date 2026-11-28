@@ -4,6 +4,7 @@
  * Idempotent : peut être relancé sans créer de doublons.
  */
 import bcrypt from "bcryptjs";
+import { pathToFileURL } from "node:url";
 import { prisma } from "../src/db.ts";
 import { PERMISSIONS, ROLES_SYSTEME } from "../src/lib/permissions.ts";
 
@@ -64,6 +65,6 @@ export async function seed(opts: { motDePasseAdmin?: string; silencieux?: boolea
   log(`✔ ${categories.length} catégories de produits`);
 }
 
-if (process.argv[1]?.includes("seed")) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   seed().then(() => prisma.$disconnect()).catch(async (e) => { console.error(e); await prisma.$disconnect(); process.exit(1); });
 }

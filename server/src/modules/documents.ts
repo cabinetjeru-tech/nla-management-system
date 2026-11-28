@@ -74,8 +74,8 @@ export default async function documentsRoutes(app: FastifyInstance) {
         { titre: "Commande", lignes: [["Client", nomClient(c.client)], ["Téléphone", c.client.telephone], ["Retrait prévu", dateFr(c.datePrevueRetrait)], ["Statut", lib(c.statut)]] },
         { titre: "Responsable", lignes: [["Agent", c.agent ? `${c.agent.prenom} ${c.agent.nom}` : "—"], ["Nb articles", String(c.details.reduce((s, d) => s + d.quantite, 0))]] },
       ],
-      tableau: { colonnes: [{ titre: "Article", largeur: 26 }, { titre: "Qté", largeur: 7, align: "right" }, { titre: "Prestation", largeur: 24 }, { titre: "Opérations", largeur: 25 }, { titre: "Fait ✓", largeur: 9 }, { titre: "Obs.", largeur: 9 }],
-        lignes: c.details.map((d) => [d.article, String(d.quantite), d.prestation.libelle, flags(d.prestation), "☐", d.observations ?? ""]) },
+      tableau: { colonnes: [{ titre: "Article", largeur: 26 }, { titre: "Qté", largeur: 7, align: "right" }, { titre: "Prestation", largeur: 24 }, { titre: "Opérations", largeur: 25 }, { titre: "Fait", largeur: 9 }, { titre: "Obs.", largeur: 9 }],
+        lignes: c.details.map((d) => [d.article, String(d.quantite), d.prestation.libelle, flags(d.prestation), "[  ]", d.observations ?? ""]) },
       tableaux: [{ titre: "Suivi des étapes", colonnes: [{ titre: "Étape", largeur: 30 }, { titre: "Date / heure", largeur: 25 }, { titre: "Agent", largeur: 25 }, { titre: "Visa", largeur: 20 }],
         lignes: ["TRI", "LAVAGE", "SECHAGE", "REPASSAGE", "PLIAGE", "CONTROLE_QUALITE", "PREPARATION"].map((e) => {
           const fait = c.etapes.find((x) => x.etape === e);
@@ -191,7 +191,7 @@ export default async function documentsRoutes(app: FastifyInstance) {
     return envoyerPDF(req, rep, {
       titre: `Rapport financier du ${dateFr(s.periode.debut)} au ${dateFr(s.periode.fin)}`, date: new Date(),
       blocs: [
-        { titre: "Synthèse", lignes: [["Chiffre d'affaires", fcfa(s.chiffreAffaires.total)], ["Encaissements", fcfa(s.encaissements.total)], ["Dépenses", fcfa(s.depenses.total)], ["Trésorerie (enc. − dép.)", fcfa(s.tresorerie)], ["Coût d'achat marchandises", fcfa(s.coutAchatMarchandisesVendues)], ["Résultat estimé", fcfa(s.resultatEstime)]] },
+        { titre: "Synthèse", lignes: [["Chiffre d'affaires", fcfa(s.chiffreAffaires.total)], ["Encaissements", fcfa(s.encaissements.total)], ["Dépenses", fcfa(s.depenses.total)], ["Trésorerie (enc. - dép.)", fcfa(s.tresorerie)], ["Coût d'achat marchandises", fcfa(s.coutAchatMarchandisesVendues)], ["Résultat estimé", fcfa(s.resultatEstime)]] },
         { titre: "Activité", lignes: [["Interventions réalisées", String(s.nombres.interventions)], ["Commandes au siège", String(s.nombres.commandes)], ["Ventes", String(s.nombres.ventes)]] },
       ],
       tableaux: [
@@ -205,7 +205,7 @@ export default async function documentsRoutes(app: FastifyInstance) {
         { titre: "Encaissements par mode de paiement", colonnes: [{ titre: "Mode", largeur: 60 }, { titre: "Montant", largeur: 40, align: "right" }], lignes: Object.entries(s.encaissements.parMode).map(([k, v]) => [lib(k), fcfa(v)]) },
       ],
       notes: ["Chiffre d'affaires : prestations réalisées et ventes validées, payées ou non. Encaissements : sommes réellement reçues.",
-        "Résultat estimé = CA − coût d'achat des marchandises vendues − dépenses (hors achats de marchandises). Indicateur de gestion, non validé selon le SYSCOHADA."],
+        "Résultat estimé = CA - coût d'achat des marchandises vendues - dépenses (hors achats de marchandises). Indicateur de gestion, non validé selon le SYSCOHADA."],
     }, "rapport_financier", "rapport", null);
   });
 
@@ -264,7 +264,7 @@ export default async function documentsRoutes(app: FastifyInstance) {
         return envoyerExcel(req, rep, [
           { nom: "Synthèse", titre: `Synthèse ${s.periode.debut} au ${s.periode.fin}`, colonnes: [{ titre: "Indicateur", cle: "k", largeur: 40 }, { titre: "Montant", cle: "v", format: "fcfa", largeur: 20 }], lignes: [
             { k: "Chiffre d'affaires total", v: s.chiffreAffaires.total }, { k: "  dont laverie mobile", v: s.chiffreAffaires.mobile }, { k: "  dont siège (laverie + repassage)", v: s.chiffreAffaires.siege }, { k: "  dont commerce", v: s.chiffreAffaires.commerce }, { k: "  dont autres recettes", v: s.chiffreAffaires.autres },
-            { k: "Encaissements", v: s.encaissements.total }, { k: "Dépenses", v: s.depenses.total }, { k: "Trésorerie (encaissements − dépenses)", v: s.tresorerie }, { k: "Coût d'achat des marchandises vendues", v: s.coutAchatMarchandisesVendues }, { k: "Résultat estimé", v: s.resultatEstime },
+            { k: "Encaissements", v: s.encaissements.total }, { k: "Dépenses", v: s.depenses.total }, { k: "Trésorerie (encaissements - dépenses)", v: s.tresorerie }, { k: "Coût d'achat des marchandises vendues", v: s.coutAchatMarchandisesVendues }, { k: "Résultat estimé", v: s.resultatEstime },
             { k: "Résultat laverie mobile", v: s.rentabilite.mobile.resultat }, { k: "Résultat siège", v: s.rentabilite.siege.resultat }, { k: "Résultat commerce", v: s.rentabilite.commerce.resultat }, { k: "Charges communes", v: s.rentabilite.chargesCommunes }] },
           { nom: "Journalier", titre: "Évolution journalière", totaux: ["mobile", "siege", "commerce", "autres", "encaissements", "depenses"], colonnes: [{ titre: "Date", cle: "date", largeur: 12 }, { titre: "CA mobile", cle: "mobile", format: "fcfa" }, { titre: "CA siège", cle: "siege", format: "fcfa" }, { titre: "CA commerce", cle: "commerce", format: "fcfa" }, { titre: "Autres", cle: "autres", format: "fcfa" }, { titre: "Encaissements", cle: "encaissements", format: "fcfa" }, { titre: "Dépenses", cle: "depenses", format: "fcfa" }], lignes: s.serieJournaliere },
         ], "rapport-financier");

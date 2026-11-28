@@ -70,20 +70,26 @@ export async function restaurer(fichier: string, userId: string) {
 
 /** Planificateur : vérifie chaque minute si la sauvegarde quotidienne doit être lancée. */
 export function demarrerPlanificateur(log: (m: string) => void) {
-  let dernierJour = "";
+  let enCours = false;
   const tick = async () => {
+    if (enCours) return;
     try {
       const p = await lireParametres();
       if (!p.sauvegarde.active) return;
       const now = new Date();
-      const hm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
-      const jour = now.toDateString();
-      if (hm >= p.sauvegarde.heure && dernierJour !== jour) {
-        const deja = await prisma.sauvegarde.findFirst({ where: { type: "AUTOMATIQUE", statut: "REUSSIE", date: { gte: new Date(now.getFullYear(), now.getMonth(), now.getDate()) } } });
-        dernierJour = jour;
-        if (!deja) { const s = await sauvegarder("AUTOMATIQUE"); log(`Sauvegarde automatique : ${s.fichier}`); }
+      const [h, m] = p.sauvegarde.heure.split(":").map(Number);
+      // Dernière échéance passée (aujourd'hui à l'heure prévue, sinon hier) : rattrape une sauvegarde manquée (PC éteint)
+      let echeance = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m);
+      if (echeance > now) echeance = new Date(echeance.getTime() - 86400000);
+      const derniere = await prisma.sauvegarde.findFirst({ where: { type: "AUTOMATIQUE", statut: "REUSSIE" }, orderBy: { date: "desc" } });
+      const dernierEchec = await prisma.sauvegarde.findFirst({ where: { type: "AUTOMATIQUE", statut: "ECHOUEE", date: { gte: new Date(now.getTime() - 3600000) } } });
+      if ((!derniere || derniere.date < echeance) && !dernierEchec) {
+        enCours = true;
+        const s = await sauvegarder("AUTOMATIQUE");
+        log(`Sauvegarde automatique : ${s.fichier}`);
       }
     } catch (e) { log("Sauvegarde automatique en échec : " + (e as Error).message); }
+    finally { enCours = false; }
   };
   const t = setInterval(tick, 60000);
   setTimeout(tick, 15000);

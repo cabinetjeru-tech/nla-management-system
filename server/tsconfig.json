@@ -14,5 +14,5 @@
     "noEmitOnError": true,
     "sourceMap": false
   },
-  "include": ["src/**/*.ts", "generated/**/*.ts"]
+  "include": ["src/**/*.ts", "generated/**/*.ts", "prisma/seed.ts"]
 }

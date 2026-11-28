@@ -17,5 +17,14 @@
     "tailwindcss": "^4.3.5",
     "typescript": "~5.9",
     "vite": "^8.4.0"
+  },
+  "dependencies": {
+    "@tanstack/react-query": "^5.108.4",
+    "leaflet": "^1.9.4",
+    "lucide-react": "^1.83.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.7",
+    "recharts": "^3.11.2"
   }
 }

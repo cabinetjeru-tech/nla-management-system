@@ -9,3 +9,4 @@ release/
 server/data-test/
 server/.env
 *.dump
+desktop/src-tauri/gen/

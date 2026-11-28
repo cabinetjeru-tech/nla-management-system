@@ -11,7 +11,7 @@
     "db:migrate": "prisma migrate deploy",
     "db:migrate:dev": "prisma migrate dev",
     "db:seed": "tsx prisma/seed.ts",
-    "demo:seed": "tsx prisma/demo-seed.ts",
+    "demo:seed": "tsx prisma/demo-seed.ts --confirmer",
     "test": "vitest run"
   },
   "dependencies": {
