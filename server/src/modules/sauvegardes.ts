@@ -6,7 +6,7 @@ import { requirePerm } from "../plugins/auth.ts";
 import { parse } from "../lib/util.ts";
 import { badRequest } from "../lib/errors.ts";
 import { audit } from "../lib/audit.ts";
-import { sauvegarder, restaurer, cheminSauvegarde, dossiersSauvegarde } from "../services/sauvegarde.ts";
+import { sauvegarder, restaurer, cheminSauvegarde, dossiersSauvegarde, importerFichier } from "../services/sauvegarde.ts";
 
 const ser = <T extends { tailleOctets: bigint | null }>(s: T) => ({ ...s, tailleOctets: s.tailleOctets === null ? null : Number(s.tailleOctets) });
 
@@ -16,7 +16,7 @@ export default async function sauvegardesRoutes(app: FastifyInstance) {
 
   app.get("/api/sauvegardes", async () => {
     const list = await prisma.sauvegarde.findMany({ orderBy: { date: "desc" }, take: 200 });
-    const d = dossiersSauvegarde();
+    const d = await dossiersSauvegarde();
     return { dossiers: d, sauvegardes: list.map((s) => ({ ...ser(s), present: s.statut === "REUSSIE" && fs.existsSync(`${d.principal}/${s.fichier}`) })) };
   });
 
@@ -34,6 +34,17 @@ export default async function sauvegardesRoutes(app: FastifyInstance) {
     try { p = cheminSauvegarde(fichier); } catch (e) { throw badRequest((e as Error).message); }
     await audit(req, "TELECHARGEMENT_SAUVEGARDE", "sauvegarde", null, { fichier });
     return rep.header("Content-Type", "application/octet-stream").header("Content-Disposition", `attachment; filename="${fichier}"`).send(fs.createReadStream(p));
+  });
+
+  /** Import d'un fichier .nlabak (clé USB, autre ordinateur) – il pourra ensuite être restauré */
+  app.addContentTypeParser("application/octet-stream", { parseAs: "buffer", bodyLimit: 1024 * 1024 * 1024 }, (_req, body, done) => done(null, body));
+  app.post("/api/sauvegardes/importer", { bodyLimit: 1024 * 1024 * 1024 }, async (req) => {
+    if (!Buffer.isBuffer(req.body)) throw badRequest("Envoyer le fichier .nlabak");
+    try {
+      const fichier = importerFichier(req.body);
+      await audit(req, "IMPORT_SAUVEGARDE", "sauvegarde", null, { fichier });
+      return { fichier };
+    } catch (e) { throw badRequest((e as Error).message); }
   });
 
   app.post("/api/sauvegardes/restaurer", async (req) => {

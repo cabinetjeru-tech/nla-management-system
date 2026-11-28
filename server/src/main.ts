@@ -39,12 +39,21 @@ async function main() {
 
   console.log("\n  NLA MANAGEMENT SYSTEM – serveur local démarré");
   console.log(`  Sur cet ordinateur : http://localhost:${config.port}`);
-  for (const a of adressesLocales()) {
+  if (["127.0.0.1", "localhost", "::1"].includes(config.host)) console.log("  Accès depuis les téléphones : DÉSACTIVÉ (menu Fichier de l'application)");
+  else for (const a of adressesLocales()) {
     console.log(`  Téléphones (Wi-Fi) : http://${a.adresse}:${config.port}${config.httpsPort ? `   |   https://${a.adresse}:${config.httpsPort} (localisation GPS)` : ""}`);
   }
-  const stop = async () => { await app.close(); await prisma.$disconnect(); process.exit(0); };
+  let enArret = false;
+  const stop = async () => {
+    if (enArret) return;
+    enArret = true;
+    try { await app.close(); await prisma.$disconnect(); } catch { /* arrêt quand même */ }
+    await (globalThis as { __nlaAvantSortie?: () => Promise<void> }).__nlaAvantSortie?.();
+    process.exit(0);
+  };
   process.on("SIGINT", stop);
   process.on("SIGTERM", stop);
+  process.on("nla-arret" as never, stop);
 }
 
 main().catch((e) => { console.error("Démarrage impossible :", e); process.exit(1); });

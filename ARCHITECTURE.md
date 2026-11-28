@@ -12,27 +12,33 @@ Logiciel de gestion de **NOUVELLE LAVERIE AFRICAINE** : laverie mobile (tricycle
 | Évolution vers Android et Web | **Une seule** interface React et **une seule** API REST, réutilisées par toutes les phases |
 | Coûts maîtrisés | Uniquement des logiciels libres et gratuits (PostgreSQL, Node.js, React, Tauri) |
 
-## 2. Vue d'ensemble
+## 2. Vue d'ensemble (mode tout-en-un, gratuit)
 
 ```
-          Ordinateur Windows du siège (serveur + poste de gestion)
+          Ordinateur Windows du siège
  ┌──────────────────────────────────────────────────────────────────────┐
- │  Application de bureau Tauri (NLA Management System.exe)             │
- │      └── fenêtre native → http://localhost:3000                      │
- │                                                                      │
- │  Serveur NLA (Node.js 22, tâche planifiée « NLA Serveur »)           │
- │   ├── API REST Fastify  /api/*      (auth JWT, permissions, métier)  │
- │   ├── Interface React compilée  /   (même code pour PC et téléphones)│
- │   ├── HTTP :3000  +  HTTPS :3443 (certificat local, pour le GPS)     │
- │   ├── PDF (pdfkit) / Excel (exceljs)                                 │
- │   └── Sauvegardes planifiées (pg_dump) → C:\NLA\data\sauvegardes     │
- │                         │                    └─ copie sur clé/disque │
- │  PostgreSQL 16 (local, port 5432, base nla_db)                       │
+ │  NLA Management System.exe (Tauri) — fenêtre + menu natif            │
+ │   │ à l'ouverture : lance le serveur ; à la fermeture : l'arrête     │
+ │   ▼                                                                  │
+ │  Node.js portable → dist/src/lanceur.js                              │
+ │   ├── PostgreSQL 17 embarqué (pg_ctl) : C:\NLA\data\pgdata          │
+ │   │      port 5433, écoute UNIQUEMENT localhost                      │
+ │   ├── migrations + initialisation (rôles, admin, catalogue)          │
+ │   └── Serveur NLA (Fastify)                                          │
+ │        ├── API REST /api/* (JWT, permissions, métier)                │
+ │        ├── Interface React compilée (PC et téléphones)               │
+ │        ├── HTTP :3000 + HTTPS :3443 (certificat local, pour le GPS)  │
+ │        ├── PDF / Excel                                               │
+ │        └── Sauvegardes .nlabak → C:\NLA\data\sauvegardes (+ clé USB) │
  └──────────────────────────────────────────────────────────────────────┘
-          ▲ Wi-Fi local (box / routeur)
-          │
-   Téléphones Android des agents (Chrome → http://192.168.x.x:3000)
+          ▲ Wi-Fi local (si « Accès depuis les téléphones » est coché)
+   Téléphones Android (Chrome → http://192.168.x.x:3000)
 ```
+
+- **Cycle de vie** : l'application lance `node lanceur.js` sans fenêtre console. À la fermeture (ou Fichier › Quitter), elle demande un arrêt propre (`POST /api/systeme/arret`, jeton secret, depuis l'ordinateur uniquement). Le serveur ferme ses connexions puis arrête PostgreSQL (`pg_ctl stop -m fast`). En dernier recours, l'application arrête PostgreSQL elle-même.
+- **Robustesse** : après un plantage, PostgreSQL et le serveur restés actifs sont réutilisés au lancement suivant, puis arrêtés normalement. Une seule fenêtre NLA peut être ouverte à la fois.
+- **Accès téléphones** : coché, le serveur écoute sur `0.0.0.0` ; décoché, sur `127.0.0.1` (redémarrage automatique). La base de données n'est jamais exposée au réseau.
+- **Mode avancé** : le même serveur fonctionne aussi avec un PostgreSQL classique (`node dist/src/main.js` + `DATABASE_URL`). C'est ce mode qui servira pour un hébergement en ligne.
 
 ## 3. Technologies
 
@@ -42,7 +48,8 @@ Logiciel de gestion de **NOUVELLE LAVERIE AFRICAINE** : laverie mobile (tricycle
 | Graphiques / carte | Recharts, Leaflet (OpenStreetMap) | Gratuits, fonctionnent hors ligne (la carte affiche les points même sans fond) |
 | Application Windows | Tauri 2 (installateur NSIS) | Exécutable léger (WebView2), pas d'Electron |
 | API | Node.js 22 + **Fastify 5** | Rapide, simple, modulaire ; validation **zod** |
-| Base de données | **PostgreSQL 16** local + **Prisma 7** | Fiable, gratuit ; Prisma 7 n'a plus de moteur natif → paquet 100 % JavaScript |
+| Base de données | **PostgreSQL 17 embarqué** (binaires `@embedded-postgres/windows-x64`) + **Prisma 7** | Aucune installation séparée ; Prisma 7 n'a plus de moteur natif → paquet sans compilation |
+| Sauvegardes | Export JSON compressé (`json_agg`) / restauration transactionnelle (`json_populate_recordset`) | Aucun outil externe (pas de `pg_dump`), fichier portable `.nlabak` |
 | Authentification | JWT (12 h) + bcrypt, permissions chargées depuis la base à chaque requête | Révocation immédiate (désactivation, changement de rôle) |
 | Documents | pdfkit (PDF), exceljs (XLSX) | Générés côté serveur, identiques sur PC et téléphone |
 
@@ -63,11 +70,12 @@ nla-management-system/
 │   ├── src/lib/               permissions, numérotation, audit, paramètres, utilitaires
 │   ├── src/services/          paiements, stock, statistiques, PDF, Excel, sauvegarde
 │   ├── src/modules/           une route par domaine (clients, interventions, commandes…)
-│   ├── src/outils/migrer.ts   migrateur autonome (installation Windows)
+│   ├── src/outils/migrer.ts   migrateur autonome (sans moteur Prisma)
+│   ├── src/lanceur.ts         mode tout-en-un : PostgreSQL embarqué + serveur
 │   └── test/                  tests d'intégration sur une vraie base PostgreSQL
 ├── web/                       interface React (pages, composants, hooks)
-├── desktop/                   application Tauri (page d'attente + installateur NSIS)
-├── scripts/windows/           installation du serveur, démarrage, désinstallation
+├── desktop/                   application Tauri : menu natif, lancement/arrêt du serveur, installateur NSIS
+├── scripts/windows/           lancement du serveur seul (dépannage)
 └── scripts/construire-paquet-windows.sh   construit release/NLA-Serveur.zip
 ```
 

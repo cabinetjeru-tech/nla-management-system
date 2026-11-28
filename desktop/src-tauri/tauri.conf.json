@@ -7,18 +7,7 @@
     "frontendDist": "../loader"
   },
   "app": {
-    "windows": [
-      {
-        "label": "main",
-        "title": "NLA MANAGEMENT SYSTEM – Nouvelle Laverie Africaine",
-        "width": 1360,
-        "height": 860,
-        "minWidth": 1000,
-        "minHeight": 640,
-        "maximized": true,
-        "center": true
-      }
-    ],
+    "windows": [],
     "security": {
       "csp": null
     }

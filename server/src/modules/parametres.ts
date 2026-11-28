@@ -44,6 +44,7 @@ export default async function parametresRoutes(app: FastifyInstance) {
       siege: z.object({ delaiRetraitJours: z.number().int().min(0).max(60) }).partial(),
       sauvegarde: z.object({
         active: z.boolean(), heure: z.string().regex(/^\d{2}:\d{2}$/), conserverNombre: z.number().int().min(3).max(365),
+        dossierSecondaire: z.string().max(400),
       }).partial(),
     };
     const v = parse(schemas[cle], req.body) as Record<string, unknown>;
@@ -63,6 +64,7 @@ export default async function parametresRoutes(app: FastifyInstance) {
     const ips = adressesLocales();
     return {
       nomOrdinateur: os.hostname(),
+      accesReseau: !["127.0.0.1", "localhost", "::1"].includes(config.host),
       port: config.port,
       httpsPort: config.httpsPort || null,
       adresses: ips.map((i) => ({

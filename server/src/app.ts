@@ -60,6 +60,15 @@ export async function buildApp(opts: FastifyServerOptions = {}) {
 
   app.get("/api/sante", async () => ({ ok: true, heure: new Date() }));
 
+  // Arrêt propre demandé par l'application de bureau (jeton secret, depuis cet ordinateur uniquement)
+  app.post("/api/systeme/arret", async (req, rep) => {
+    const jeton = process.env.NLA_JETON_ARRET;
+    const local = ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.ip);
+    if (!jeton || !local || req.headers["x-nla-arret"] !== jeton) return rep.status(404).send({ erreur: "Route inconnue" });
+    setTimeout(() => process.emit("nla-arret" as never), 100);
+    return { ok: true };
+  });
+
   for (const r of [authRoutes, utilisateursRoutes, parametresRoutes, clientsRoutes, employesRoutes, prestationsRoutes, interventionsRoutes,
     commandesRoutes, commerceRoutes, financesRoutes, reclamationsRoutes, tricyclesRoutes, dashboardRoutes, documentsRoutes, sauvegardesRoutes, notificationsRoutes]) {
     await app.register(r);

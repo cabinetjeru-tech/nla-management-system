@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
-import { demarrer, fermer, api, tokens, creerCompte, app } from "./helpers.ts";
+import { demarrer, fermer, api, tokens, creerCompte, app, login } from "./helpers.ts";
 import { calculerIntervention } from "../src/modules/interventions.ts";
 import { prisma } from "../src/db.ts";
 
@@ -316,19 +316,44 @@ describe("Documents, exports, sauvegardes et journal", () => {
       expect(r.raw.subarray(0, 2).toString()).toBe("PK");
     }
   });
-  it("réalise une sauvegarde PostgreSQL et l'export JSON complet", async () => {
+  it("réalise une sauvegarde complète et l'export JSON", async () => {
     const r = await api(tokens.admin, "POST", "/api/sauvegardes");
     expect(r.status, JSON.stringify(r.body)).toBe(200);
     expect(r.body.statut).toBe("REUSSIE");
-    expect(r.body.tailleOctets).toBeGreaterThan(1000);
+    expect(r.body.tailleOctets).toBeGreaterThan(500);
     const j = await api(tokens.admin, "GET", "/api/sauvegardes/export-json");
     expect(j.body.tables.clients.length).toBeGreaterThan(0);
     expect(JSON.stringify(j.body.tables.utilisateurs)).not.toMatch(/motDePasseHash/);
     expect((await api(tokens.caissier, "POST", "/api/sauvegardes")).status).toBe(403);
   });
+  it("restaure une sauvegarde (retour exact à l'état sauvegardé) et importe un fichier", async () => {
+    const s = await api(tokens.admin, "POST", "/api/sauvegardes");
+    const nbClients = await prisma.client.count();
+    const nbPaiements = await prisma.paiement.count();
+    await api(tokens.admin, "POST", "/api/clients", { nom: "APRES-SAUVEGARDE", telephone: "70999999" });
+    expect(await prisma.client.count()).toBe(nbClients + 1);
+    const ko = await api(tokens.admin, "POST", "/api/sauvegardes/restaurer", { fichier: s.body.fichier, confirmation: "non" });
+    expect(ko.status).toBe(400);
+    const r = await api(tokens.admin, "POST", "/api/sauvegardes/restaurer", { fichier: s.body.fichier, confirmation: "RESTAURER" });
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    expect(await prisma.client.count()).toBe(nbClients);
+    expect(await prisma.paiement.count()).toBe(nbPaiements);
+    expect(await prisma.client.findFirst({ where: { nom: "APRES-SAUVEGARDE" } })).toBeNull();
+    // les sessions sont révoquées après restauration
+    expect((await api(tokens.admin, "GET", "/api/auth/me")).status).toBe(401);
+    tokens.admin = await login("admin", "Admin2026");
+    const sv = await prisma.sauvegarde.findFirst({ where: { fichier: s.body.fichier } });
+    expect(sv?.destinations.length).toBeGreaterThan(0);
+    // import d'un fichier
+    const brut = (await api(tokens.admin, "GET", `/api/sauvegardes/telecharger/${s.body.fichier}`)).raw;
+    const imp = await app.inject({ method: "POST", url: "/api/sauvegardes/importer", payload: brut, headers: { authorization: `Bearer ${tokens.admin}`, "content-type": "application/octet-stream" } });
+    expect(imp.statusCode, imp.body).toBe(200);
+    const faux = await app.inject({ method: "POST", url: "/api/sauvegardes/importer", payload: Buffer.from("pas une sauvegarde"), headers: { authorization: `Bearer ${tokens.admin}`, "content-type": "application/octet-stream" } });
+    expect(faux.statusCode).toBe(400);
+  });
   it("journalise les opérations sensibles", async () => {
     const r = await api(tokens.admin, "GET", "/api/journal/actions");
     const actions = r.body.map((a: any) => a.action);
-    expect(actions).toEqual(expect.arrayContaining(["ENCAISSEMENT", "CLOTURE_CAISSE", "ANNULATION", "SAUVEGARDE"]));
+    expect(actions).toEqual(expect.arrayContaining(["ENCAISSEMENT", "CLOTURE_CAISSE", "ANNULATION", "SAUVEGARDE", "RESTAURATION"]));
   });
 });

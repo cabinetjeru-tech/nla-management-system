@@ -1,88 +1,102 @@
 # INSTALLATION – NLA MANAGEMENT SYSTEM
 
-## A. Ordinateur du siège (serveur + poste de gestion)
+Le logiciel est **gratuit et tout-en-un** : l'installateur contient l'application, le serveur local, la base de données PostgreSQL et Node.js. Il n'y a rien d'autre à installer, aucun abonnement, et aucun serveur à louer.
 
-### Configuration conseillée
-- Windows 10 ou 11 64 bits, 8 Go de RAM, 20 Go libres, connecté au Wi-Fi/box de l'entreprise (câble Ethernet idéal).
-- Un onduleur (coupures de courant) et une clé USB ou un disque externe pour les sauvegardes.
+## 1. Installer (ordinateur du siège)
 
-### Étape 1 – Installer PostgreSQL (gratuit, une seule fois)
-1. Télécharger **PostgreSQL 16 pour Windows x86-64** : https://www.enterprisedb.com/downloads/postgres-postgresql-downloads
-2. Lancer l'installateur, garder les options par défaut (port **5432**).
-3. Choisir et **noter** le mot de passe du superutilisateur `postgres`. Stack Builder n'est pas nécessaire.
+Configuration conseillée : Windows 10 ou 11 64 bits, 4 Go de RAM au minimum (8 Go conseillés), 2 Go d'espace libre.
 
-### Étape 2 – Installer NLA
+1. Double-cliquer sur **`NLA Management System_1.0.0_x64-setup.exe`**, puis accepter la demande d'autorisation de Windows.
+   - Si Windows affiche « Windows a protégé votre ordinateur », cliquer sur **Informations complémentaires**, puis **Exécuter quand même**. Ce message s'affiche parce que le logiciel n'a pas de signature commerciale payante.
+2. Cliquer sur Suivant, puis Installer. L'installateur prépare le dossier des données `C:\NLA\data` et autorise le logiciel dans le pare-feu Windows (réseau privé).
+3. Ouvrir **NLA Management System** (icône sur le bureau ou menu Démarrer).
+   - Au premier lancement, la base de données est créée automatiquement (quelques secondes).
+4. Se connecter avec l'identifiant **`admin`** et le mot de passe **`Admin2026`**. Le logiciel demande aussitôt de choisir un mot de passe personnel.
 
-**Option 1 – installateur** `NLA Management System_1.0.0_x64-setup.exe`
-1. Lancer l'installateur et accepter la demande d'autorisation administrateur.
-2. À la question « Cet ordinateur est-il l'ordinateur SERVEUR du siège ? », répondre **Oui**.
-3. Dans la fenêtre PowerShell : saisir le mot de passe `postgres`, puis le mot de passe initial du compte `admin` (ou Entrée pour `Admin2026`).
-4. Le script crée la base, applique les migrations, ouvre le pare-feu, crée la tâche « NLA Serveur » (démarrage automatique) et affiche l'adresse à donner aux employés.
+Si l'ordinateur n'a jamais utilisé Microsoft Edge WebView2 (rare sous Windows 10/11 à jour), l'installateur le télécharge ; une connexion Internet est alors nécessaire, une seule fois.
 
-**Option 2 – paquet serveur** `NLA-Serveur.zip` (sans l'application de bureau)
-1. Décompresser le paquet, puis double-cliquer sur `INSTALLER.cmd`.
-2. Suivre les mêmes questions. L'application est copiée dans `C:\NLA\serveur`.
-3. Ouvrir ensuite http://localhost:3000 dans Edge ou Chrome.
+## 2. Premiers réglages (15 minutes)
 
-### Étape 3 – Premier lancement
-- Ouvrir **NLA Management System** (menu Démarrer), puis se connecter avec `admin` et le mot de passe initial. Choisir ensuite un mot de passe personnel.
-- **Paramètres** : vérifier le nom, le téléphone officiel (+226 73 12 26 12), l'adresse, l'IFU et le RCCM.
-- **Prestations & tarifs** : saisir les tarifs du siège (aucun tarif n'est prédéfini) ; vérifier le prix du vêtement ordinaire (50 FCFA).
-- **Personnel** : créer les employés, puis, dans **Utilisateurs & rôles**, leur compte (identifiant + mot de passe initial). Pour un agent mobile, il faut **lier sa fiche employé**.
-- **Tricycles** : enregistrer les tricycles et leur agent responsable.
+1. **Paramètres** : vérifier le nom de l'entreprise, le téléphone officiel (+226 73 12 26 12), l'adresse, l'IFU et le RCCM.
+2. **Prestations & tarifs** : saisir les tarifs du siège (aucun n'est prédéfini). Le lavage mobile est réglé à 50 FCFA par vêtement.
+3. **Personnel & agents** : créer les employés.
+4. **Utilisateurs & rôles** : créer un compte par employé. Pour un agent mobile, il faut lier sa fiche employé.
+5. **Tricycles** : enregistrer les tricycles et leur agent.
+6. **Fichier › Lancer au démarrage de Windows** : cocher cette option, pour que les téléphones puissent se connecter dès que l'ordinateur est allumé.
 
-### Fichiers et dossiers
+## 3. Menu de l'application
+
+| Menu | Rôle |
+|---|---|
+| Fichier › Ouvrir le dossier des sauvegardes | Ouvre `C:\NLA\data\sauvegardes` dans l'Explorateur |
+| Fichier › Sauvegarder maintenant… | Ouvre la page Sauvegardes (sauvegarde, import, restauration) |
+| Fichier › ✓ Accès depuis les téléphones (Wi-Fi) | Coché : les téléphones du Wi-Fi peuvent se connecter. Décoché : seul cet ordinateur a accès |
+| Fichier › Adresse pour les téléphones… | Affiche l'adresse à saisir sur les téléphones |
+| Fichier › Lancer au démarrage de Windows | Ouvre NLA automatiquement à l'allumage de l'ordinateur |
+| Fichier › Journal technique | Ouvre le journal du serveur (en cas de problème) |
+| Fichier › Quitter (Ctrl+Q) | Ferme le logiciel et arrête proprement la base de données |
+| Affichage | Tableau de bord, Recharger (F5), Plein écran (F11), Agrandir / Réduire / Taille normale |
+| Aide | Guide d'utilisation (F1), À propos |
+
+**Important :** les téléphones fonctionnent tant que le logiciel est **ouvert** sur l'ordinateur du siège. Si vous fermez la fenêtre, le service s'arrête.
+
+## 4. Téléphones des employés (Android)
+
+1. Connecter le téléphone au **même Wi-Fi** que l'ordinateur.
+2. Dans Chrome, saisir l'adresse indiquée par **Fichier › Adresse pour les téléphones…**, par exemple `http://192.168.1.100:3000`. Cette adresse n'est qu'un exemple : il faut utiliser celle affichée par le logiciel.
+3. Se connecter, puis ouvrir le menu ⋮ de Chrome et choisir **Ajouter à l'écran d'accueil**.
+4. **Pour envoyer sa position GPS** : utiliser l'adresse `https://…:3443` affichée par le logiciel. Toucher « Paramètres avancés », puis « Continuer » (certificat local), puis autoriser la localisation.
+
+**Le téléphone ne se connecte pas ?**
+- Le logiciel est-il ouvert sur l'ordinateur ? L'option « Accès depuis les téléphones » est-elle cochée ?
+- Le Wi-Fi de l'ordinateur est-il en profil **Privé** ? (Paramètres Windows › Réseau et Internet › Wi-Fi › propriétés du réseau.)
+- Les deux appareils sont-ils sur le même Wi-Fi ? Un réseau « invité » isole souvent les appareils entre eux.
+- **Pour que l'adresse ne change pas**, la réserver dans l'interface de la box (réservation DHCP).
+
+## 5. Sauvegardes
+
+- **Une sauvegarde automatique est faite chaque jour** (20:00 par défaut). Si le logiciel était fermé à cette heure-là, elle est faite à l'ouverture suivante. Les 30 dernières sont conservées dans `C:\NLA\data\sauvegardes`, sous forme de fichiers `.nlabak`.
+- **Copie sur une clé USB ou un disque** : dans *Paramètres › Sauvegarde automatique*, indiquer par exemple `E:\NLA-Sauvegardes`. La copie est faite à chaque sauvegarde lorsque le support est branché.
+- **Restaurer** : dans la page *Sauvegardes*, utiliser **Importer un fichier** (depuis une clé USB, par exemple) puis **Restaurer**. Une sauvegarde de sécurité de l'état actuel est faite juste avant.
+- **Changer d'ordinateur** : installer NLA sur le nouvel ordinateur, importer la dernière sauvegarde et la restaurer.
+- Gardez toujours une copie **hors du bureau** (vol, incendie, panne du disque).
+
+## 6. Où sont les fichiers ?
+
 | Emplacement | Contenu |
 |---|---|
-| `C:\NLA\serveur\app` | Application (remplacée lors des mises à jour) ; `.env` = configuration (conservé) |
-| `C:\NLA\serveur\node` | Node.js portable |
-| `C:\NLA\data\sauvegardes` | Sauvegardes de la base (`.dump`) |
-| `C:\NLA\data\serveur.log`, `console.log` | Journaux du serveur |
-| `C:\NLA\data\certs` | Certificat HTTPS local |
+| `C:\Program Files\NLA Management System` | Logiciel (remplacé lors des mises à jour) |
+| `C:\NLA\data\pgdata` | Base de données PostgreSQL |
+| `C:\NLA\data\sauvegardes` | Sauvegardes `.nlabak` |
+| `C:\NLA\data\console.log`, `serveur.log`, `postgres.log` | Journaux techniques |
+| `C:\NLA\data\bureau.json` | Réglages de l'application (accès téléphones, port) |
 
-## B. Téléphones des employés (Android)
+La désinstallation **conserve** `C:\NLA\data`. Pour tout effacer, il faut supprimer ce dossier à la main, après avoir copié les sauvegardes ailleurs.
 
-1. Connecter le téléphone au **même Wi-Fi** que l'ordinateur du siège.
-2. Dans Chrome, ouvrir l'adresse affichée dans le menu **Accès téléphones** (exemple : `http://192.168.1.100:3000` ; cette adresse est un exemple à remplacer par l'adresse réelle de l'ordinateur).
-3. Se connecter avec son identifiant. Menu ⋮ → **Ajouter à l'écran d'accueil**.
-4. **Localisation GPS** : Chrome n'autorise le GPS qu'en connexion sécurisée. Utiliser l'adresse `https://192.168.x.x:3443`, toucher « Paramètres avancés » puis « Continuer » (certificat local), et autoriser la localisation.
+## 7. Mise à jour
 
-**Adresse fixe** : dans l'interface de la box, réserver l'adresse IP de l'ordinateur du siège (réservation DHCP), pour qu'elle ne change pas.
+Lancer le nouvel installateur par-dessus l'ancien. Les données sont conservées, et les évolutions de la base sont appliquées automatiquement à l'ouverture.
 
-**Le téléphone n'arrive pas à se connecter ?**
-- L'ordinateur est-il allumé, et le serveur démarré ? Dans le menu Démarrer : NLA › Redémarrer le serveur NLA.
-- Le réseau Wi-Fi de l'ordinateur doit être en profil **Privé** (Paramètres › Réseau › Wi-Fi › Propriétés).
-- Le téléphone doit être sur le même Wi-Fi : un réseau « invité » isole souvent les appareils entre eux.
+## 8. Plus tard : serveur en ligne (payant)
 
-## C. Autre ordinateur de l'entreprise (poste client)
-Installer `NLA Management System_…_setup.exe` et répondre **Non** à la question « serveur ». Au premier lancement, saisir l'adresse du serveur du siège, par exemple `http://192.168.1.100:3000`.
+Quand le budget le permettra, le **même logiciel** pourra être placé sur un serveur Internet (VPS), pour un accès hors du Wi-Fi. Il suffira d'exporter une sauvegarde, de l'importer sur le serveur, et de faire pointer les téléphones vers la nouvelle adresse. Rien n'est à redévelopper (voir ARCHITECTURE.md § 7).
 
-## D. Sauvegardes
-- Une sauvegarde automatique est faite chaque jour, à l'heure réglée dans Paramètres (20:00 par défaut). Si l'ordinateur était éteint à cette heure-là, elle est rattrapée au démarrage suivant. Les 30 dernières sont conservées.
-- **Copie sur un support externe** : dans `C:\NLA\serveur\app\.env`, renseigner par exemple `BACKUP_DIR_SECONDAIRE="E:/NLA-Sauvegardes"`, puis redémarrer le serveur. La copie est faite à chaque sauvegarde lorsque le support est branché.
-- Menu **Sauvegardes** : sauvegarde immédiate, téléchargement d'un fichier, export complet en JSON, et restauration. Une sauvegarde de sécurité est faite automatiquement juste avant toute restauration.
-- Une synchronisation n'est pas une sauvegarde : conservez régulièrement une copie **hors du bureau**.
-
-## E. Mise à jour
-Relancer le nouvel installateur, ou le nouveau `INSTALLER.cmd`. La configuration (`.env`) et les données sont conservées, et les nouvelles migrations sont appliquées automatiquement.
-
-## F. Pour les développeurs
+## 9. Pour les développeurs
 
 ```bash
-# Prérequis : Node.js 22, PostgreSQL 16
+# Prérequis : Node.js 22 et PostgreSQL 16+ (ou le mode embarqué ci-dessous)
 npm install
-cd server && cp .env.example .env    # adapter DATABASE_URL
+cd server && cp .env.example .env              # adapter DATABASE_URL
 npx prisma migrate deploy && npx prisma generate && npm run db:seed
-npm run dev                          # API sur :3000
-cd ../web && npm run dev             # interface sur :5173 (proxy /api)
-cd ../server && npm test             # tests d'intégration (base nla_test)
-npm run demo:seed                    # données FICTIVES « DÉMO » (base de formation uniquement)
-```
+npm run dev                                    # API sur :3000
+cd ../web && npm run dev                       # interface sur :5173 (proxy /api)
+cd ../server && npm test                       # tests d'intégration (base nla_test)
 
-Construire les livrables Windows :
-```bash
-bash scripts/construire-paquet-windows.sh          # release/NLA-Serveur.zip
-cd desktop && npx tauri build                       # sous Windows (MSVC)
-cd desktop && npm run build:windows                 # depuis Linux (mingw-w64 + nsis)
+# Mode tout-en-un (PostgreSQL embarqué), comme sur Windows :
+cd server && npm run build && DATA_DIR=/tmp/nla node dist/src/lanceur.js
+
+# Livrables Windows
+bash scripts/construire-paquet-windows.sh      # release/NLA-Serveur.zip (Node + PostgreSQL inclus)
+cd desktop && npm run build:windows            # installateur NSIS depuis Linux (mingw-w64 + nsis)
+cd desktop && npx tauri build                  # ou directement sous Windows
 ```
-Un workflow GitHub Actions (`.github/workflows/windows.yml`) construit les deux livrables sur une machine Windows.

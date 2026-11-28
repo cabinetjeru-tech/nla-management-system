@@ -8,8 +8,9 @@ Légende : ✅ réalisé et testé • 🟡 réalisé, à valider sur le terrain
 - ✅ Authentification individuelle, mots de passe robustes, changement obligatoire à la 1re connexion, blocage après 5 échecs
 - ✅ 7 rôles prédéfinis + rôles personnalisés, 44 permissions contrôlées côté serveur
 - ✅ Tableau de bord (CA jour/mois, recettes par activité, dépenses, résultat, compteurs, 6 graphiques, filtres de période)
-- ✅ Paquet serveur Windows autonome (Node portable, scripts d'installation, tâche planifiée, pare-feu)
-- 🟡 Installateur Windows Tauri (compilé depuis Linux ; à tester sur le PC du siège)
+- ✅ Mode tout-en-un : PostgreSQL embarqué, création automatique de la base, arrêt propre, reprise après plantage (testé)
+- ✅ Application de bureau avec menu natif : sauvegardes, accès téléphones activable, adresse, journal, démarrage avec Windows (testé sous Linux)
+- 🟡 Installateur Windows (compilé depuis Linux ; premier essai à faire sur le PC du siège)
 
 ## Phase 2 – Mobile, clients, tarifs ✅
 - ✅ Clients (fiche unique, anti-doublon par téléphone, recherche, historique, dettes)
@@ -40,6 +41,7 @@ Légende : ✅ réalisé et testé • 🟡 réalisé, à valider sur le terrain
 - ⏳ Connecteur LAVATOR : **préalable** = obtenir de LAVATOR le modèle du GPS, son fournisseur, son protocole et l'accès API/flux. Le point d'entrée `/api/gps/ingestion` est prêt.
 
 ## Phase 7 – Android et Web ⏳
+- ✅ Sauvegardes sans outil externe (.nlabak), import depuis une clé USB, restauration testée
 - ✅ Accès Android par navigateur sur le Wi-Fi (interface adaptée au téléphone, installable sur l'écran d'accueil)
 - ⏳ Application Android Capacitor (même interface `web/dist`, même API) – permet la géolocalisation native sans certificat
 - ⏳ Accès distant sécurisé (VPS ou tunnel), HTTPS avec certificat reconnu, sauvegardes hors site

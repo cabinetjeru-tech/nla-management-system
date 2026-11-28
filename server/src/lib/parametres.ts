@@ -25,6 +25,7 @@ export const PARAMETRES_DEFAUT = {
     active: true,
     heure: "20:00",
     conserverNombre: 30,
+    dossierSecondaire: "",
   },
 };
 export type Parametres = typeof PARAMETRES_DEFAUT;

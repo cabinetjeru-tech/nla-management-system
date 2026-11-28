@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
-import { DatabaseBackup, Download, FileJson, RotateCcw, Smartphone, Wifi } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { DatabaseBackup, Download, FileJson, RotateCcw, Smartphone, Upload, Wifi, WifiOff } from "lucide-react";
 import { useApi, useAction } from "../lib/hooks";
-import { post, put } from "../lib/api";
+import { getToken, post, put } from "../lib/api";
 import { dateHeure, lib } from "../lib/format";
 import { Badge, Button, Card, Field, Input, Ligne, Modal, Onglets, PageHeader, Table, Textarea } from "../components/ui";
 import { useDocuments } from "../components/Document";
@@ -12,16 +12,25 @@ export function Sauvegardes() {
   const [rest, setRest] = useState<any | null>(null);
   const sauver = useAction(() => post("/api/sauvegardes"), { succes: (r: any) => `Sauvegarde réussie : ${r.fichier}` });
   const restaurer = useAction(() => post("/api/sauvegardes/restaurer", { fichier: rest.fichier, confirmation: rest.confirmation }), { succes: "Base restaurée. Reconnectez-vous.", onSuccess: () => { setRest(null); setTimeout(() => location.reload(), 1500); } });
+  const fichierRef = useRef<HTMLInputElement>(null);
+  const importer = useAction(async (f: File) => {
+    const r = await fetch("/api/sauvegardes/importer", { method: "POST", headers: { Authorization: `Bearer ${getToken()}`, "Content-Type": "application/octet-stream" }, body: f });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.erreur ?? "Import impossible");
+    return j;
+  }, { succes: (r: any) => `Fichier importé : ${r.fichier}. Vous pouvez maintenant le restaurer.` });
   const taille = (o: number | null) => (o === null ? "—" : o > 1e6 ? `${(o / 1e6).toFixed(1)} Mo` : `${Math.round(o / 1e3)} Ko`);
   return (
     <div className="space-y-4">
       <PageHeader titre="Sauvegardes" sousTitre="Copie complète de la base PostgreSQL" actions={<>
         <Button icone={<DatabaseBackup className="h-4 w-4" />} chargement={sauver.isPending} onClick={() => sauver.mutate(undefined)}>Sauvegarder maintenant</Button>
+        <Button variante="secondaire" icone={<Upload className="h-4 w-4" />} chargement={importer.isPending} onClick={() => fichierRef.current?.click()}>Importer un fichier</Button>
         <Button variante="secondaire" icone={<FileJson className="h-4 w-4" />} onClick={() => exporter("/api/sauvegardes/export-json")}>Export complet (JSON)</Button>
+        <input ref={fichierRef} type="file" accept=".nlabak" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) importer.mutate(f); e.target.value = ""; }} />
       </>} />
       {data && <Card titre="Emplacements">
         <Ligne label="Dossier principal (ordinateur du siège)" valeur={<span className="font-mono text-xs">{data.dossiers.principal}</span>} />
-        <Ligne label="Support secondaire (clé USB / disque externe)" valeur={data.dossiers.secondaire ? <span className="font-mono text-xs">{data.dossiers.secondaire} {data.dossiers.secondaireDisponible ? <Badge texte="Branché" couleur="green" /> : <Badge texte="Non branché" couleur="red" />}</span> : <span className="text-amber-700">Non configuré (voir INSTALLATION.md)</span>} />
+        <Ligne label="Support secondaire (clé USB / disque externe)" valeur={data.dossiers.secondaire ? <span className="font-mono text-xs">{data.dossiers.secondaire} {data.dossiers.secondaireDisponible ? <Badge texte="Branché" couleur="green" /> : <Badge texte="Non branché" couleur="red" />}</span> : <span className="text-amber-700">Non configuré (menu Paramètres › Sauvegarde automatique)</span>} />
         <p className="mt-2 text-xs text-gray-500">Une sauvegarde sur le même disque ne protège pas contre une panne de l'ordinateur : branchez régulièrement le support externe et téléchargez une copie. Planification : menu Paramètres.</p>
       </Card>}
       <Card titre="Historique" sansPadding>
@@ -70,6 +79,12 @@ export function AccesTelephones() {
   return (
     <div className="max-w-3xl space-y-4">
       <PageHeader titre="Accès depuis les téléphones" sousTitre="Réseau Wi-Fi local de l'entreprise – sans Internet" />
+      {data && !data.accesReseau && (
+        <div className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+          <WifiOff className="mt-0.5 h-5 w-5 shrink-0" />
+          <div><b>L'accès depuis les téléphones est désactivé.</b> Les téléphones ne peuvent pas se connecter. Pour l'activer : menu <b>Fichier › Accès depuis les téléphones (Wi-Fi)</b> de l'application.</div>
+        </div>
+      )}
       <Card titre={<span className="flex items-center gap-2"><Wifi className="h-5 w-5" />Adresse(s) à communiquer aux employés</span>}>
         {data?.adresses.length ? data.adresses.map((a: any) => (
           <div key={a.adresse} className="mb-3 rounded-xl border-2 border-nla-200 bg-nla-50 p-4">
@@ -89,7 +104,7 @@ export function AccesTelephones() {
           <li>Menu ⋮ de Chrome → « Ajouter à l'écran d'accueil » pour créer une icône NLA.</li>
           <li>Pour envoyer sa position GPS : utiliser l'adresse <b>https://…:3443</b>, accepter l'avertissement de sécurité (certificat local), puis autoriser la localisation.</li>
         </ol>
-        <p className="mt-3 text-xs text-gray-500">Si la page ne s'ouvre pas : vérifier que l'ordinateur est allumé, que le serveur NLA est démarré, et que le pare-feu Windows autorise le port (le script d'installation le configure). L'adresse IP peut changer si la box redémarre : réservez-la dans la box (bail DHCP fixe) ou consultez cette page.</p>
+        <p className="mt-3 text-xs text-gray-500">Si la page ne s'ouvre pas : vérifier que l'ordinateur est allumé et que le logiciel NLA y est <b>ouvert</b> (les téléphones fonctionnent tant que le logiciel est ouvert sur l'ordinateur ; cochez « Lancer au démarrage de Windows » dans le menu Fichier), et que le réseau Wi-Fi de l'ordinateur est en profil « Privé ». L'adresse IP peut changer si la box redémarre : réservez-la dans la box (bail DHCP fixe) ou consultez cette page.</p>
       </Card>
     </div>
   );
@@ -129,8 +144,9 @@ export function Parametres() {
         {onglet === "siege" && <Field label="Délai de retrait par défaut (jours)"><Input type="number" {...ch("siege", "delaiRetraitJours", "n")} /></Field>}
         {onglet === "sauvegarde" && <div className="grid gap-3 sm:grid-cols-2">
           <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" {...ch("sauvegarde", "active", "b")} />Sauvegarde automatique quotidienne</label>
-          <Field label="Heure de la sauvegarde" aide="L'ordinateur doit être allumé ; sinon elle est faite au prochain démarrage du serveur."><Input type="time" {...ch("sauvegarde", "heure")} /></Field>
+          <Field label="Heure de la sauvegarde" aide="Si le logiciel est fermé à cette heure-là, la sauvegarde est faite à la prochaine ouverture."><Input type="time" {...ch("sauvegarde", "heure")} /></Field>
           <Field label="Nombre de sauvegardes automatiques conservées"><Input type="number" {...ch("sauvegarde", "conserverNombre", "n")} /></Field>
+          <Field label="Copie sur un support externe (clé USB, disque)" className="sm:col-span-2" aide="Exemple : E:\NLA-Sauvegardes. La copie est faite à chaque sauvegarde quand le support est branché."><Input placeholder="E:\NLA-Sauvegardes" {...ch("sauvegarde", "dossierSecondaire")} /></Field>
         </div>}
         <div className="mt-4"><Button chargement={save.isPending} onClick={() => save.mutate(onglet)}>Enregistrer</Button></div>
       </Card>

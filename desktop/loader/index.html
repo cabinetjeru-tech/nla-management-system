@@ -5,18 +5,18 @@
 <title>NLA MANAGEMENT SYSTEM</title>
 <style>
   body { margin: 0; height: 100vh; display: flex; align-items: center; justify-content: center; font-family: "Segoe UI", sans-serif;
-         background: linear-gradient(135deg, #063521, #0b5d3b); color: #fff; }
-  .box { text-align: center; max-width: 520px; padding: 32px; }
-  img { width: 120px; height: 120px; }
-  h1 { margin: 16px 0 0; font-size: 26px; letter-spacing: .5px; }
+         background: linear-gradient(135deg, #063521, #0b5d3b); color: #fff; user-select: none; }
+  .box { text-align: center; max-width: 560px; padding: 32px; }
+  img { width: 130px; height: 130px; filter: drop-shadow(0 8px 20px #0006); }
+  h1 { margin: 18px 0 0; font-size: 28px; letter-spacing: .5px; }
   .sous { color: #e7cf86; letter-spacing: .35em; font-size: 12px; font-weight: 700; margin-top: 6px; }
-  .etat { margin-top: 28px; font-size: 15px; color: #d5ece0; min-height: 44px; }
-  .err { background: #fff; color: #333; border-radius: 12px; padding: 16px; text-align: left; font-size: 14px; display: none; margin-top: 12px; }
-  .err b { color: #0b5d3b; }
-  input { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid #bbb; border-radius: 8px; font-size: 14px; margin: 6px 0; }
-  button { background: #0b5d3b; color: #fff; border: 0; border-radius: 8px; padding: 9px 16px; font-weight: 600; cursor: pointer; }
-  .spin { width: 28px; height: 28px; border: 3px solid #ffffff44; border-top-color: #c9a227; border-radius: 50%; margin: 14px auto 0; animation: r 1s linear infinite; }
-  @keyframes r { to { transform: rotate(360deg); } }
+  .slogan { font-style: italic; color: #d5ece0; margin-top: 18px; font-size: 14px; }
+  .etat { margin-top: 26px; font-size: 15px; color: #d5ece0; }
+  .barre { height: 4px; width: 260px; margin: 14px auto 0; background: #ffffff22; border-radius: 4px; overflow: hidden; }
+  .barre i { display: block; height: 100%; width: 40%; background: #c9a227; border-radius: 4px; animation: a 1.3s ease-in-out infinite; }
+  @keyframes a { 0% { margin-left: -40%; } 100% { margin-left: 100%; } }
+  .err { display: none; background: #fff; color: #333; border-radius: 12px; padding: 16px 20px; text-align: left; font-size: 14px; margin-top: 18px; }
+  .err b { color: #b91c1c; }
 </style>
 </head>
 <body>
@@ -24,36 +24,30 @@
   <img src="logo.png" alt="" />
   <h1>NOUVELLE LAVERIE AFRICAINE</h1>
   <div class="sous">MANAGEMENT SYSTEM</div>
-  <div class="etat" id="etat">Connexion au serveur local…</div>
-  <div class="spin" id="spin"></div>
+  <div class="slogan">L'innovation africaine au service de la propreté.</div>
+  <div class="etat" id="etat">Démarrage du logiciel…</div>
+  <div class="barre" id="barre"><i></i></div>
   <div class="err" id="err">
-    <b>Le serveur NLA ne répond pas.</b>
-    <ul>
-      <li>Sur l'ordinateur du siège : patientez une minute après le démarrage de Windows, ou lancez « Redémarrer le serveur NLA » (menu Démarrer &gt; NLA).</li>
-      <li>Vérifiez que PostgreSQL est démarré.</li>
-      <li>Sur un autre ordinateur : saisissez l'adresse du serveur du siège.</li>
-    </ul>
-    Adresse du serveur :
-    <input id="adr" />
-    <button id="ok">Se connecter</button>
+    <b>Le serveur NLA ne démarre pas.</b>
+    <p>Consultez le menu <b style="color:#0b5d3b">Fichier › Journal technique</b> pour connaître la cause, puis fermez et rouvrez le logiciel.
+    Si le problème persiste, contactez l'assistance au +226 73 12 26 12.</p>
   </div>
 </div>
 <script>
-  const DEFAUT = "http://localhost:3000";
-  const adr = document.getElementById("adr");
-  adr.value = localStorage.getItem("nla_serveur") || DEFAUT;
-  let essais = 0;
+  const port = new URLSearchParams(location.search).get("port") || "3000";
+  const base = "http://localhost:" + port;
+  const debut = Date.now();
+  const messages = [[0, "Démarrage du logiciel…"], [4000, "Démarrage de la base de données…"], [15000, "Préparation (premier lancement : jusqu'à une minute)…"]];
   async function tester() {
-    const base = (localStorage.getItem("nla_serveur") || DEFAUT).replace(/\/+$/, "");
     try {
       const r = await fetch(base + "/api/sante", { cache: "no-store" });
       if (r.ok) { document.getElementById("etat").textContent = "Ouverture…"; location.replace(base + "/"); return; }
     } catch (e) {}
-    essais++;
-    if (essais >= 5) { document.getElementById("err").style.display = "block"; document.getElementById("spin").style.display = "none"; document.getElementById("etat").textContent = ""; }
-    setTimeout(tester, 3000);
+    const t = Date.now() - debut;
+    for (const [s, m] of messages) if (t >= s) document.getElementById("etat").textContent = m;
+    if (t > 120000) { document.getElementById("err").style.display = "block"; document.getElementById("barre").style.display = "none"; }
+    setTimeout(tester, 1000);
   }
-  document.getElementById("ok").onclick = () => { localStorage.setItem("nla_serveur", adr.value.trim() || DEFAUT); essais = 0; tester(); };
   tester();
 </script>
 </body>

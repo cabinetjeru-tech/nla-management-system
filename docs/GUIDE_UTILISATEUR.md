@@ -2,6 +2,12 @@
 
 Le logiciel est entièrement en français et les montants sont en FCFA. Chaque employé se connecte avec son **propre identifiant**, et ne voit que les menus autorisés par son rôle.
 
+## 0. Ouvrir et fermer le logiciel
+- Ouvrez **NLA Management System** depuis le bureau. La base de données démarre toute seule (quelques secondes).
+- Les téléphones ne peuvent se connecter que **tant que le logiciel est ouvert** sur l'ordinateur du siège. Cochez **Fichier › Lancer au démarrage de Windows**.
+- **Fichier › Accès depuis les téléphones (Wi-Fi)** autorise ou bloque les téléphones ; **Fichier › Adresse pour les téléphones…** affiche l'adresse à leur donner.
+- Fermez avec **Fichier › Quitter** (ou la croix) : les données sont enregistrées et la base est arrêtée proprement.
+
 ## 1. Rôles prédéfinis
 | Rôle | Peut… |
 |---|---|
@@ -57,5 +63,5 @@ Enregistrer la réclamation du client avec l'opération concernée et l'agent en
 
 ## 8. Bonnes pratiques
 - Faire changer le mot de passe de chaque employé à sa première connexion (c'est automatique). Désactiver le compte d'un employé qui quitte l'entreprise.
-- Brancher régulièrement le disque de sauvegarde. Télécharger une sauvegarde chaque semaine et la garder hors du bureau.
+- Indiquer une clé USB ou un disque dans *Paramètres › Sauvegarde automatique* et le brancher régulièrement. Télécharger une sauvegarde chaque semaine et la garder hors du bureau.
 - Ne jamais utiliser les données « DÉMO » sur la base réelle.
