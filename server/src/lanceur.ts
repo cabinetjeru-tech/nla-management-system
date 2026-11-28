@@ -32,16 +32,37 @@ function diagnostic(code: number) {
   return "";
 }
 
-function executer(bin: string, args: string[], timeoutMs = 120000): Promise<{ code: number; sortie: string }> {
+/**
+ * Lance un programme et attend sa FIN (événement « exit »).
+ * Important sous Windows : « pg_ctl start » laisse PostgreSQL tourner en gardant les sorties héritées ouvertes ;
+ * attendre leur fermeture (« close ») bloquerait indéfiniment. Avec sansSortie, aucune sortie n'est héritée.
+ */
+function executer(bin: string, args: string[], timeoutMs = 120000, sansSortie = false): Promise<{ code: number; sortie: string }> {
   return new Promise((resolve) => {
-    const p = spawn(bin, args, { windowsHide: true, env: { ...process.env, LC_MESSAGES: "C" } });
+    let fini = false;
     let sortie = "";
-    p.stdout.on("data", (d) => (sortie += d));
-    p.stderr.on("data", (d) => (sortie += d));
-    const t = setTimeout(() => p.kill(), timeoutMs);
-    p.on("close", (code) => { clearTimeout(t); resolve({ code: code ?? 1, sortie }); });
-    p.on("error", (e) => { clearTimeout(t); resolve({ code: 1, sortie: e.message }); });
+    const terminer = (code: number, extra = "") => {
+      if (fini) return;
+      fini = true;
+      clearTimeout(t);
+      setTimeout(() => resolve({ code, sortie: sortie + extra }), 200);
+    };
+    const p = spawn(bin, args, {
+      windowsHide: true, detached: false,
+      stdio: sansSortie ? ["ignore", "ignore", "ignore"] : ["ignore", "pipe", "pipe"],
+      env: { ...process.env, LC_MESSAGES: "C" },
+    });
+    p.stdout?.on("data", (d) => (sortie += d));
+    p.stderr?.on("data", (d) => (sortie += d));
+    const t = setTimeout(() => { try { p.kill(); } catch { /* ignore */ } terminer(1, `\nDélai dépassé (${Math.round(timeoutMs / 1000)} s)`); }, timeoutMs);
+    p.on("exit", (code) => terminer(code ?? 1));
+    p.on("error", (e) => terminer(1, e.message));
   });
+}
+
+/** Dernières lignes d'un fichier journal (diagnostic) */
+function finJournal(f: string, n = 15) {
+  try { return fs.readFileSync(f, "utf8").trim().split(/\r?\n/).slice(-n).join("\n"); } catch { return ""; }
 }
 
 function motDePassePg() {
@@ -62,17 +83,20 @@ export async function demarrerPostgres() {
     log("Première utilisation : création de la base de données…");
     const pw = path.join(DATA, ".pwfile");
     fs.writeFileSync(pw, mdp + "\n", { mode: 0o600 });
-    const r = await executer(initdb, ["-D", PG_DIR, "-U", "postgres", "--pwfile=" + pw, "--auth=scram-sha-256", "--encoding=UTF8", "--locale=C"]);
+    const r = await executer(initdb, ["-D", PG_DIR, "-U", "postgres", "--pwfile=" + pw, "--auth=scram-sha-256", "--encoding=UTF8", "--locale=C"], 600000);
     fs.rmSync(pw, { force: true });
     if (r.code !== 0) throw new Error(`Création de la base impossible (initdb, code ${r.code >>> 0})${diagnostic(r.code)}\n${r.sortie}`);
   }
 
-  const etat = await executer(pg_ctl, ["status", "-D", PG_DIR]);
+  const etat = await executer(pg_ctl, ["status", "-D", PG_DIR], 30000);
   if (etat.code !== 0) {
     log("Démarrage de PostgreSQL…");
-    const r = await executer(pg_ctl, ["start", "-D", PG_DIR, "-w", "-t", "90", "-l", path.join(DATA, "postgres.log"),
-      "-o", `-p ${PG_PORT} -c listen_addresses=localhost`]);
-    if (r.code !== 0) throw new Error(`PostgreSQL n'a pas démarré (code ${r.code >>> 0})${diagnostic(r.code)}\n${r.sortie}\nVoir aussi ${path.join(DATA, "postgres.log")}`);
+    const journalPg = path.join(DATA, "postgres.log");
+    const r = await executer(pg_ctl, ["start", "-D", PG_DIR, "-w", "-t", "120", "-l", journalPg,
+      "-o", `-p ${PG_PORT} -c listen_addresses=localhost`], 150000, true);
+    const ok = r.code === 0 || (await executer(pg_ctl, ["status", "-D", PG_DIR], 30000)).code === 0;
+    if (!ok) throw new Error(`PostgreSQL n'a pas démarré (code ${r.code >>> 0})${diagnostic(r.code)}${r.sortie}\n--- postgres.log ---\n${finJournal(journalPg)}`);
+    log("PostgreSQL démarré");
   } else log("PostgreSQL déjà démarré");
 
   const pg = (await import("pg")).default;
@@ -86,7 +110,7 @@ export async function demarrerPostgres() {
   return {
     arreter: async () => {
       log("Arrêt de PostgreSQL…");
-      await executer(pg_ctl, ["stop", "-D", PG_DIR, "-m", "fast", "-w", "-t", "60"]);
+      await executer(pg_ctl, ["stop", "-D", PG_DIR, "-m", "fast", "-w", "-t", "60"], 90000, true);
     },
   };
 }

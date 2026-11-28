@@ -36,6 +36,32 @@ jobs:
       - name: Paquet serveur (Node.js + PostgreSQL inclus)
         shell: bash
         run: bash scripts/construire-paquet-windows.sh
+      - name: Essai réel du serveur sous Windows (2 démarrages complets)
+        shell: pwsh
+        run: |
+          $app = Resolve-Path "release\NLA-Serveur\app"
+          $node = Resolve-Path "release\NLA-Serveur\node\node.exe"
+          $env:DATA_DIR = "$env:RUNNER_TEMP\nla-essai"; $env:PORT = "3000"; $env:HTTPS_PORT = "0"
+          $env:HOST = "127.0.0.1"; $env:NLA_JETON_ARRET = "essai"; $env:WEB_DIST = "$app\web"
+          foreach ($tour in 1..2) {
+            Write-Host "=== Démarrage n°$tour"
+            $p = Start-Process -FilePath $node -ArgumentList "dist\src\lanceur.js" -WorkingDirectory $app -PassThru -NoNewWindow `
+                 -RedirectStandardOutput "$env:RUNNER_TEMP\sortie$tour.log" -RedirectStandardError "$env:RUNNER_TEMP\erreur$tour.log"
+            $ok = $false
+            for ($i = 0; $i -lt 150; $i++) {
+              try { $r = Invoke-RestMethod "http://localhost:3000/api/sante" -TimeoutSec 2; if ($r.ok) { $ok = $true; break } } catch {}
+              Start-Sleep 2
+            }
+            Get-Content "$env:RUNNER_TEMP\sortie$tour.log", "$env:RUNNER_TEMP\erreur$tour.log" -ErrorAction SilentlyContinue
+            if (-not $ok) { Get-Content "$env:DATA_DIR\postgres.log" -ErrorAction SilentlyContinue; throw "Le serveur NLA n'a pas démarré sous Windows" }
+            $jeton = (Invoke-RestMethod -Method Post "http://localhost:3000/api/auth/login" -ContentType "application/json" -Body '{"identifiant":"admin","motDePasse":"Admin2026"}').token
+            if (-not $jeton) { throw "Connexion admin impossible" }
+            Write-Host "Connexion admin OK"
+            Invoke-RestMethod -Method Post "http://localhost:3000/api/systeme/arret" -Headers @{ "x-nla-arret" = "essai" } | Out-Null
+            $p.WaitForExit(60000) | Out-Null
+            if (-not $p.HasExited) { throw "Arrêt propre non effectué" }
+            Write-Host "Arrêt propre OK"
+          }
       - name: Installateur (Tauri / NSIS)
         run: cd desktop && npx tauri build
       - name: Préparation des fichiers à publier

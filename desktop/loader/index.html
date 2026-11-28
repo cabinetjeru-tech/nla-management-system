@@ -38,7 +38,7 @@
   const port = new URLSearchParams(location.search).get("port") || "3000";
   const base = "http://localhost:" + port;
   const debut = Date.now();
-  const messages = [[0, "Démarrage du logiciel…"], [4000, "Démarrage de la base de données…"], [15000, "Préparation (premier lancement : jusqu'à une minute)…"]];
+  const messages = [[0, "Démarrage du logiciel…"], [4000, "Démarrage de la base de données…"], [15000, "Préparation (premier lancement : quelques minutes sur un ordinateur lent)…"]];
   async function tester() {
     try {
       const r = await fetch(base + "/api/sante", { cache: "no-store" });
@@ -54,7 +54,7 @@
     } catch (e) {}
     const t = Date.now() - debut;
     for (const [s, m] of messages) if (t >= s) document.getElementById("etat").textContent = m;
-    if (t > 120000) { document.getElementById("err").style.display = "block"; document.getElementById("barre").style.display = "none"; }
+    if (t > 300000) { document.getElementById("err").style.display = "block"; document.getElementById("barre").style.display = "none"; }
     setTimeout(tester, 1000);
   }
   tester();
