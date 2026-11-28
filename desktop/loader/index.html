@@ -36,7 +36,7 @@
 </div>
 <script>
   const port = new URLSearchParams(location.search).get("port") || "3000";
-  const base = "http://localhost:" + port;
+  const base = "http://127.0.0.1:" + port;
   const debut = Date.now();
   const messages = [[0, "Démarrage du logiciel…"], [4000, "Démarrage de la base de données…"], [15000, "Préparation (premier lancement : quelques minutes sur un ordinateur lent)…"]];
   async function tester() {

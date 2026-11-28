@@ -288,7 +288,7 @@ fn construire_menu(app: &AppHandle) -> tauri::Result<()> {
         let fenetre = app.get_webview_window("main");
         let aller = |chemin: &str| {
             if let Some(w) = &fenetre {
-                let _ = w.eval(&format!("location.href='http://localhost:{}{}'", etat.port, chemin));
+                let _ = w.eval(&format!("location.href='http://127.0.0.1:{}{}'", etat.port, chemin));
             }
         };
         match ev.id().as_ref() {
